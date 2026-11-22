@@ -1,6 +1,7 @@
 import {
   simToRealMs,
   weatherBetween,
+  type EntityId,
   type GameEvent,
   type World,
 } from '@kith/engine';
@@ -16,7 +17,7 @@ type Counted = (type: GameEvent['type']) => number;
 const times = (n: number) => `${n} time${n > 1 ? 's' : ''}`;
 
 /** What one Kith got up to, in the prototype's words and order. */
-function doings(n: Counted): string[] {
+function doings(n: Counted, forgot: readonly string[]): string[] {
   const bits: string[] = [];
   if (n('hatch')) bits.push('hatched');
   if (n('ate')) bits.push(`ate ${times(n('ate'))}`);
@@ -35,7 +36,14 @@ function doings(n: Counted): string[] {
     );
   }
   if (n('avoided')) bits.push("stopped itself at the river's edge");
+  if (forgot.length > 0) {
+    bits.push(`forgot ${forgot.map((word) => `"${word}"`).join(', ')}`);
+  }
   return bits;
+}
+
+function nameOf(world: World, id: EntityId): string {
+  return (world.entities[id]!.state as { readonly name: string }).name;
 }
 
 function joined(bits: readonly string[]): string {
@@ -72,11 +80,23 @@ export function awaySummary(
   if (frost) lines.push('It got below freezing.');
   if (all('shelterDamaged')) lines.push('A storm damaged a shelter.');
   if (all('bridgeRaised')) lines.push('A storm raised the bridge.');
+  for (const e of events) {
+    if (e.type !== 'eggLaid') continue;
+    const { parents } = world.entities[e.target]!.state as {
+      readonly parents: readonly EntityId[];
+    };
+    lines.push(
+      `${parents.map((id) => nameOf(world, id)).join(' and ')} made an egg!`,
+    );
+  }
   for (const kith of Object.values(world.entities)) {
     if (kith.type !== 'kith') continue;
     const own = events.filter((e) => e.actor === kith.id);
-    const { name } = kith.state as { readonly name: string };
-    const bits = doings(count(own));
+    const name = nameOf(world, kith.id);
+    const forgot = own.flatMap((e) =>
+      e.type === 'forgotWord' ? [e.word] : [],
+    );
+    const bits = doings(count(own), forgot);
     if (bits.length > 0) lines.push(`${name} ${joined(bits)}.`);
     const death = own.find((e) => e.type === 'died');
     if (death !== undefined) lines.push(`${name} died of ${death.cause}.`);

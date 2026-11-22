@@ -52,6 +52,12 @@ describe('awaySummary', () => {
       kith('pip', 'Pip'),
       kith('mo', 'Mo'),
       kith('bo', 'Bo'),
+      {
+        id: 'egg',
+        type: 'kith',
+        x: 320,
+        state: { name: 'Lu', stage: 'egg', born: null, parents: ['pip', 'mo'] },
+      },
     );
     const events: GameEvent[] = [
       { type: 'hatch', actor: 'pip' },
@@ -65,6 +71,9 @@ describe('awaySummary', () => {
       { type: 'warned', actor: 'mo', target: 'bo' },
       { type: 'fellIn', actor: 'mo', target: 'river' },
       { type: 'avoided', actor: 'mo', target: 'river' },
+      { type: 'forgotWord', actor: 'mo', word: 'cake' },
+      { type: 'forgotWord', actor: 'mo', word: 'river' },
+      { type: 'eggLaid', actor: 'pip', target: 'egg' },
       { type: 'ate', actor: 'bo', target: 'cake-3' },
       { type: 'fellIn', actor: 'bo', target: 'river' },
       { type: 'fellIn', actor: 'bo', target: 'river' },
@@ -78,8 +87,9 @@ describe('awaySummary', () => {
         "lines": [
           "A storm damaged a shelter.",
           "A storm raised the bridge.",
+          "Pip and Mo made an egg!",
           "Pip hatched, ate 2 times and got honey.",
-          "Mo was stung by bees 2 times, was pricked by the cactus, ate a red mushroom and was sick, warned a friend away from danger, fell into the river and stopped itself at the river's edge.",
+          "Mo was stung by bees 2 times, was pricked by the cactus, ate a red mushroom and was sick, warned a friend away from danger, fell into the river, stopped itself at the river's edge and forgot "cake", "river".",
           "Bo ate 1 time and fell into the river 2 times.",
           "Bo died of cold.",
         ],
