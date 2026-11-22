@@ -18,7 +18,7 @@ import {
   type ValueCategory,
 } from './mind.js';
 import type { Registry } from './registry.js';
-import { socialState } from './relationship.js';
+import type { Social } from './relationship.js';
 import { nextFloat } from './rng.js';
 import type { Presence, StepResult } from './step.js';
 import type { Target } from './target.js';
@@ -245,7 +245,7 @@ export function attend(
   const me = entityOf(world, id);
   const now = world.clock.simTime;
   const zones = zonesOf(world, registry);
-  const { bonds } = socialState.parse(me.state);
+  const { bonds } = me.state as Partial<Social>;
   const attended: Attended[] = [];
   for (const other of Object.values(world.entities)) {
     if (other.id === id || other.carriedBy !== undefined || other.heldByPlayer)
@@ -288,7 +288,7 @@ export function attend(
       score:
         relevance +
         opinion +
-        (bonds[other.id]?.affection ?? 0) +
+        (bonds?.[other.id]?.affection ?? 0) +
         novelty -
         Math.abs(x - me.x) * def.attention.distance +
         bias,
