@@ -78,22 +78,35 @@ describe('weatherBetween', () => {
     }
   });
 
-  it('reports frost only when it dropped below 1 °C', () => {
+  it('reports frost as the prototype logs it, carrying a freeze into the window', () => {
     for (const seed of SEEDS) {
-      for (let d = 0; d < 30; d++) {
-        const from = d * GAME_DAY_MS;
-        const temps = Array.from(
-          { length: 240 },
-          (_, i) => weatherAt(seed, from + (i + 1) * 360_000).temp,
-        );
-        const { frost } = weatherBetween(seed, from, from + GAME_DAY_MS);
-        if (weatherAt(seed, from).temp >= 1) {
-          expect(frost).toBe(temps.some((t) => t < 1));
-        } else if (temps.every((t) => t <= 3)) {
-          expect(frost).toBe(false);
+      const days = 30;
+      const frostAt: number[] = [];
+      let freeze = false;
+      for (let t = 0; t <= days * GAME_DAY_MS; t += 360_000) {
+        const { temp } = weatherAt(seed, t);
+        if (temp < 1 && !freeze) {
+          freeze = true;
+          frostAt.push(t);
         }
+        if (temp > 3) freeze = false;
+      }
+      for (let h = 0; h < (days - 1) * 24; h += 5) {
+        const from = h * 3_600_000;
+        const to = from + GAME_DAY_MS;
+        expect(weatherBetween(seed, from, to).frost).toBe(
+          frostAt.some((t) => t > from && t <= to),
+        );
       }
     }
+  });
+
+  it('does not report frost again before a carried-in freeze has thawed', () => {
+    const from = 2_721_600_000;
+    const temp = weatherAt(0, from).temp;
+    expect(temp).toBeGreaterThanOrEqual(1);
+    expect(temp).toBeLessThanOrEqual(3);
+    expect(weatherBetween(0, from, from + GAME_DAY_MS).frost).toBe(false);
   });
 });
 

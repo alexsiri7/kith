@@ -111,7 +111,7 @@ export function forecast(
  * What the weather did in `(from, to]`: how many storms began, and whether it
  * froze. Storms begin only on the hour, so their count is exact. Frost is a
  * drop below 1 °C; once below, it must rise above 3 °C to count again, as in
- * the prototype.
+ * the prototype — including a drop before `from` that had not yet thawed.
  */
 export function weatherBetween(
   seed: number,
@@ -127,7 +127,7 @@ export function weatherBetween(
       storms++;
     }
   }
-  let thawed = weatherAt(seed, from).temp >= 1;
+  let thawed = thawedAt(seed, from);
   let frost = false;
   for (let t = from + SAMPLE_MS; t <= to && !frost; t += SAMPLE_MS) {
     const { temp } = weatherAt(seed, t);
@@ -135,6 +135,20 @@ export function weatherBetween(
     if (temp > 3) thawed = true;
   }
   return { storms, frost };
+}
+
+/**
+ * Whether a drop below 1 °C would count as frost just after `t`: the prototype
+ * carries this across absences, so it is read from the last sample at or
+ * before `t` that was below 1 °C or above 3 °C. The world began thawed.
+ */
+function thawedAt(seed: number, t: number): boolean {
+  for (let s = t; s >= 0; s -= SAMPLE_MS) {
+    const { temp } = weatherAt(seed, s);
+    if (temp < 1) return false;
+    if (temp > 3) return true;
+  }
+  return true;
 }
 
 /** The sky bodies there are to point at and name, as the prototype drew them. */
