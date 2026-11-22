@@ -1,7 +1,6 @@
 import {
   createEntity,
   formatIssues,
-  GAME_DAY_MS,
   GARDEN_TIME_SCALE,
   gameTimeParts,
   SCHEMA_VERSION,
@@ -99,27 +98,12 @@ type PrototypeSave = z.infer<typeof prototypeSave>;
 
 /**
  * Prototype times are epoch milliseconds and game time is `t * scale`.
- * Imported times count game milliseconds from midnight of the earliest game
- * day in the save, which keeps them non-negative and keeps the hour of day.
+ * Imported times keep that absolute game time, so the weather, which is keyed
+ * on the game day, stays the one the prototype showed.
  */
 function simTimeConverter(save: PrototypeSave): (t: number) => number {
   const scale = save.scale ?? 1;
-  const times = [
-    save.simTime,
-    ...save.kith.flatMap((k) => [
-      k.hatchAt,
-      k.born ?? Infinity,
-      k.dies ?? Infinity,
-    ]),
-    ...save.items.map((item) => item.born),
-    ...save.log.map((entry) => entry.t),
-    ...save.moments.map((moment) => moment.t),
-    ...save.dreams.map((dream) => dream.t),
-    ...save.pending.map((night) => night.since),
-  ];
-  const origin =
-    Math.floor((Math.min(...times) * scale) / GAME_DAY_MS) * GAME_DAY_MS;
-  return (t) => t * scale - origin;
+  return (t) => t * scale;
 }
 
 function itemType(prototypeType: string): TypeId {
