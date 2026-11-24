@@ -336,20 +336,23 @@ describe('hand-feeding', () => {
     withPip(world, { needs: { ...needsOf(world), hunger: 0.8 } });
   const bondOf = (world: World) => stateOf(world, 'pip').player as Bond;
   const eatCake: Interaction = { actor: pip, target: 'cake', verb: 'eat' };
-  const handed = () =>
-    run(hungry(garden(1, { id: 'cake', type: 'cake', x: 200 })), 1000, [
+  const handed = (type = 'cake') =>
+    run(hungry(garden(1, { id: 'cake', type, x: 200 })), 1000, [
       { type: 'drag', entity: 'cake', x: 120 },
       { type: 'drag', entity: 'cake', x: 40 },
       { type: 'place', entity: 'cake', x: 40 },
     ]);
 
-  it('warms a Kith that eats food the player put down to the player', () => {
-    const world = handed();
-    expect(world.entities.cake).toMatchObject({ x: 40 });
-    const { world: fed } = resolved(world, eatCake);
-    expect(bondOf(fed).affection).toBeCloseTo(bondOf(world).affection + 0.03);
-    expect(bondOf(fed).trust).toBeCloseTo(bondOf(world).trust + 0.02);
-  });
+  it.each(['cake', 'berry', 'honey', 'mushroom-brown', 'mushroom-red'])(
+    'warms a Kith that eats %s the player put down to the player',
+    (type) => {
+      const world = handed(type);
+      expect(world.entities.cake).toMatchObject({ x: 40 });
+      const { world: fed } = resolved(world, eatCake);
+      expect(bondOf(fed).affection).toBeCloseTo(bondOf(world).affection + 0.03);
+      expect(bondOf(fed).trust).toBeCloseTo(bondOf(world).trust + 0.02);
+    },
+  );
 
   it('leaves the bond as it is for food not given by hand lately', () => {
     const cake = (byHandUntil: number) =>

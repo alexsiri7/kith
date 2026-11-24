@@ -301,6 +301,7 @@ const eatRedMushroom: AffordanceDef = {
       ],
       valence: -0.6,
     },
+    handFed,
   ],
 };
 
@@ -693,14 +694,21 @@ export const ENTITY_TYPES: readonly EntityType[] = [
     'food',
     'mushroom-brown',
     'mushroom',
-    { w: 12, h: 12 },
+    { w: 12, h: 12, ...handFedFood },
     0.4,
     eatWhole(0.2, 0.15),
   ),
-  item('food', 'mushroom-red', 'mushroom', { w: 12, h: 12 }, 0.5, {
-    state: foodState,
-    affordances: [eatRedMushroom],
-  }),
+  item(
+    'food',
+    'mushroom-red',
+    'mushroom',
+    { w: 12, h: 12, ...handFedFood },
+    0.5,
+    {
+      state: foodState,
+      affordances: [eatRedMushroom],
+    },
+  ),
   {
     id: 'river',
     category: 'terrain',
