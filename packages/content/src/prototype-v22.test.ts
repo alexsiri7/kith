@@ -1,9 +1,13 @@
 import {
+  catchUp,
   deserialiseWorld,
   GAME_DAY_MS,
+  GARDEN_TIME_SCALE,
   gameTimeParts,
   serialiseWorld,
-  step,
+  type Language,
+  type Mind,
+  type Social,
   type World,
 } from '@kith/engine';
 import { describe, expect, it } from 'vitest';
@@ -106,15 +110,135 @@ describe('prototype v2.2 import', () => {
     );
   });
 
-  it('round-trips and steps like any other world', () => {
+  it('keeps what each Kith knows, believes, thinks and feels', () => {
+    const [pip] = fixture.kith;
+    const belief = { about: 'river', feel: -0.8, text: 'water bites', s: 0.5 };
+    const believing = load({
+      ...fixture,
+      kith: fixture.kith.map((k) => ({ ...k, beliefs: [belief] })),
+    });
+    const kith = believing.entities[pip!.id]!.state as Mind & Language & Social;
+    expect(kith.lexicon).toEqual({
+      bees: { meaning: 'bees', strength: pip!.lex.bees.s },
+      no: { meaning: 'no', strength: pip!.lex.no.s },
+    });
+    expect(kith.syllables).toEqual(pip!.genome.syll);
+    expect(kith.beliefs).toEqual([
+      { about: 'river', feel: -0.8, text: 'water bites', strength: 0.5 },
+    ]);
+    expect(kith.opinions).toEqual({
+      beehive: pip!.objVal.hive,
+      cactus: 0,
+      squirrel: pip!.objVal.squirrel,
+      butterfly: pip!.objVal.butterfly,
+      'mushroom-red': 0,
+      'mushroom-brown': 0,
+      river: -pip!.riverFear,
+    });
+    expect(kith.player).toEqual(pip!.rel);
+    expect(kith.bonds).toEqual({ ...pip!.kin, tock: pip!.robotRel });
+    expect(kith.needs).toEqual(pip!.d);
+    expect(kith.genome).toMatchObject({ curiosity: pip!.genome.curiosity });
+  });
+
+  it('imports the shelters, plants, gadgets and critters', () => {
+    const states = (type: string) =>
+      Object.values(world.entities)
+        .filter((e) => e.type === type)
+        .map((e) => ({ x: e.x, ...(e.state as object) }));
+    expect(states('shelter')).toEqual([
+      { x: 95, integrity: 1, damaged: false },
+    ]);
+    expect(states('carrot')).toEqual(
+      fixture.patch.map((growth, i) => ({ x: fixture.patchX[i], growth })),
+    );
+    expect(states('berry-bush')).toEqual([{ x: 1520, berries: 4 }]);
+    expect(states('beehive')).toEqual([
+      { x: 1060, honey: 1, anger: 0, swarm: null },
+    ]);
+    expect(states('food-machine')).toEqual([{ x: 1760, stock: 3 }]);
+    expect(states('squirrel')).toMatchObject([{ x: 380, hidden: true }]);
+    expect(states('butterfly')).toHaveLength(2);
+    for (const type of [
+      'word-board',
+      'music-box',
+      'lever',
+      'cactus',
+      'tree',
+      'shade',
+      'flowers',
+    ]) {
+      expect(states(type), type).toHaveLength(1);
+    }
+  });
+
+  it('lays out the new garden, and default minds, for a save without them', () => {
+    const minimal = {
+      ...fixture,
+      kith: fixture.kith.map((k) => ({
+        id: k.id,
+        name: k.name,
+        stage: k.stage,
+        hatchAt: k.hatchAt,
+        born: k.born,
+        dies: k.dies,
+        alive: k.alive,
+        health: k.health,
+        x: k.x,
+      })),
+    };
+    for (const key of [
+      'shelters',
+      'patch',
+      'patchX',
+      'bushes',
+      'fauna',
+      'pos',
+      'vendor',
+      'musicUntil',
+    ] as const) {
+      delete (minimal as Partial<typeof fixture>)[key];
+    }
+    const older = load(minimal);
+    const types = (w: World) =>
+      Object.values(w.entities)
+        .map((e) => e.type)
+        .sort();
+    expect(types(older)).toEqual(types(world));
+    const shelter = Object.values(older.entities).find(
+      (e) => e.type === 'shelter',
+    );
+    expect(shelter).toMatchObject({ x: 95, state: { integrity: 1 } });
+    const pip = older.entities[fixture.kith[0]!.id]!.state as Mind & Social;
+    expect(pip.opinions).toEqual({});
+    expect(pip.bonds).toEqual({});
+  });
+
+  it('round-trips like any other world', () => {
     expect(load(JSON.parse(serialiseWorld(world)))).toEqual(world);
-    expect(() =>
-      step(world, 60_000, [], {
-        registry,
-        presence: { watching: false },
-        live: false,
-      }),
-    ).not.toThrow();
+  });
+
+  it('lives through three days away, keeping its Kith, their ties and its garden', () => {
+    const days = 3 * GARDEN_TIME_SCALE * GAME_DAY_MS;
+    const later = catchUp(world, registry, world.clock.simTime + days).world;
+    expect(later.player.coins).toBeGreaterThanOrEqual(0);
+    type Named = Mind & Social & { readonly name: string };
+    for (const k of fixture.kith) {
+      const before = world.entities[k.id]!.state as Named;
+      const kith = later.entities[k.id]!.state as Named;
+      expect(kith.name).toBe(k.name);
+      expect(Object.keys(kith.bonds)).toEqual(
+        expect.arrayContaining(Object.keys(before.bonds)),
+      );
+      expect(Object.keys(kith.opinions)).toEqual(
+        expect.arrayContaining(Object.keys(before.opinions)),
+      );
+    }
+    const kept = Object.keys(world.entities).filter(
+      (id) => !['mushroom-brown', 'mushroom-red'].includes(typeOf(world, id)!),
+    );
+    for (const id of kept) expect(later.entities[id], id).toBeDefined();
+    expect(load(JSON.parse(serialiseWorld(later)))).toEqual(later);
   });
 
   it('refuses items it cannot map', () => {
