@@ -192,7 +192,6 @@ describe('dragging', () => {
       x: 1340,
     });
     expect(hand.cam().x).toBeGreaterThan(start);
-    expect(hand.shown.pointing?.x).toBeCloseTo(1340);
   });
 
   it('pans the camera from where nothing can be picked up', () => {
@@ -220,6 +219,24 @@ describe('pointing and talking', () => {
     expect(hand.controls.take()).toEqual([point('tree')]);
   });
 
+  it('moves a live ring only where the mouse rests', () => {
+    const hand = player(380);
+    hand.move(tree.x, tree.y, 16, true);
+    hand.move(300, GROUND - 30, 100, true);
+    hand.move(300, GROUND + 30, 100, true);
+    hand.controls.leave();
+    hand.wait(1_000);
+    hand.controls.settle(hand.m());
+    expect(hand.shown.pointing?.target).toEqual(entity('tree'));
+    hand.move(300, GROUND - 30, 16, true);
+    hand.move(302, GROUND - 30, 200, true);
+    expect(hand.shown.pointing?.target).toEqual(entity('tree'));
+    hand.wait(100);
+    hand.controls.settle(hand.m());
+    expect(hand.shown.pointing?.target).toEqual(entity('Pip'));
+    expect(hand.controls.take()).toEqual([point('tree'), point('Pip')]);
+  });
+
   it('ignores a touch moving with nothing pressed', () => {
     const hand = player(380);
     hand.move(tree.x, tree.y);
@@ -232,6 +249,7 @@ describe('pointing and talking', () => {
     const sun = skyOrb(sceneOf(WORLD, registry, 0, false).weather)!;
     hand.tap(sun.x + hand.cam().x, sun.y);
     hand.controls.say(hand.m(), '  sun ');
+    expect(hand.shown.fx.map((fx) => fx.text)).toEqual(['“sun”']);
     const sky = { kind: 'sky', body: 'sun' } as const;
     expect(hand.controls.take()).toEqual([
       { type: 'point', target: sky },

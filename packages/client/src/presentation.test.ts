@@ -108,6 +108,21 @@ describe('the presentation', () => {
     expect(shown.pointing).toBeNull();
   });
 
+  it('takes the pointing ring down when what it rings is gone', () => {
+    const shown = new Presentation();
+    const world = garden();
+    shown.point(
+      { target: { kind: 'entity', id: 'ball' }, in: 'world', x: 0, y: 0, r: 9 },
+      0,
+    );
+    shown.observe(world, registry, [], 16, 16);
+    expect(shown.pointing).not.toBeNull();
+    const { ball, ...rest } = world.entities;
+    expect(ball).toBeDefined();
+    shown.observe({ ...world, entities: rest }, registry, [], 32, 16);
+    expect(shown.pointing).toBeNull();
+  });
+
   it('lets rain fall while it rains, and stops it after', () => {
     const shown = new Presentation();
     const dry = garden();

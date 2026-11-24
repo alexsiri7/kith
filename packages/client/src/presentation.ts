@@ -37,8 +37,9 @@ export interface Fx {
 }
 
 /**
- * Where the player is pointing: a ring around something in the world (world
- * coordinates), or in the sky (view coordinates, as the sky does not scroll).
+ * Where the player is pointing: a ring round an entity, from where it is drawn
+ * on the ground so it follows it, or in the sky (view coordinates, as the sky
+ * does not scroll).
  */
 export interface PointingRing {
   readonly target: Target;
@@ -99,7 +100,7 @@ export class Presentation {
       }
     }
     this.weather(world, dtMs);
-    this.expire(now, dtMs);
+    this.expire(world, now, dtMs);
   }
 
   private happened(
@@ -188,7 +189,7 @@ export class Presentation {
     if (weather.storm && Math.random() < dtMs / 40_000) this.flash = 0.7;
   }
 
-  private expire(now: number, dtMs: number): void {
+  private expire(world: World, now: number, dtMs: number): void {
     this.flash = Math.max(0, this.flash - (0.05 * dtMs) / 16);
     this.fx = this.fx.filter((fx) => now - fx.born < FX_MS);
     for (const [id, bubble] of this.bubbles) {
@@ -197,7 +198,12 @@ export class Presentation {
     for (const [id, thought] of this.thoughts) {
       if (thought.until <= now) this.thoughts.delete(id);
     }
-    if (this.pointing !== null && now - this.pointing.at >= POINTING_MS) {
+    const ring = this.pointing;
+    if (
+      ring !== null &&
+      (now - ring.at >= POINTING_MS ||
+        (ring.target.kind === 'entity' && !(ring.target.id in world.entities)))
+    ) {
       this.pointing = null;
     }
   }

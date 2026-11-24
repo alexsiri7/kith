@@ -10,7 +10,7 @@ import { inView, type Camera } from './camera.js';
 import { drawMinimap } from './minimap.js';
 import { drawSkyOverlays, drawWorldOverlays } from './overlays.js';
 import type { Paint } from './paint.js';
-import type { Held, Presentation } from './presentation.js';
+import type { Held, PointingRing, Presentation } from './presentation.js';
 import {
   darkness,
   drawGround,
@@ -118,6 +118,18 @@ export function visible(
   return [...[...layers.values()].flat(), ...carried];
 }
 
+/** A pointing ring round an entity, in the world where it is drawn now; else none. */
+export function ringRound(
+  drawn: readonly Drawn[],
+  ring: PointingRing | null,
+): PointingRing | null {
+  if (ring?.target.kind !== 'entity') return null;
+  const { id } = ring.target;
+  const on = drawn.find(({ entity }) => entity.id === id);
+  if (on === undefined) return null;
+  return { ...ring, x: on.at.x + ring.x, y: ring.y - on.at.lift };
+}
+
 /**
  * Draws `world` as the camera sees it, read-only, on a canvas `scale` times
  * the logical view: sky, garden, every entity's sprite, overlays, weather and
@@ -140,18 +152,14 @@ export function render(
     hi,
   ]);
   drawGround(g, weather, dark, cam.x, gaps);
-  for (const { entity, sprite, at } of visible(
-    world,
-    registry,
-    cam,
-    shown.held,
-  )) {
+  const drawn = visible(world, registry, cam, shown.held);
+  for (const { entity, sprite, at } of drawn) {
     sprite.draw(g, entity, scene, at);
   }
   for (const entity of Object.values(world.entities)) {
     spriteFor(registry, entity).front?.(g, entity, scene);
   }
-  drawWorldOverlays(g, scene, shown, cam.x);
+  drawWorldOverlays(g, scene, shown, cam.x, ringRound(drawn, shown.pointing));
   g.restore();
   drawPrecipitation(g, weather, shown.drops);
   drawSkyOverlays(g, shown, t);

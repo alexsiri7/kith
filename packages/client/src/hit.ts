@@ -100,8 +100,8 @@ export function hitTest(
       entity: drawn.entity,
       ring: {
         in: 'world',
-        x: box.x + box.w / 2,
-        y: box.y + box.h / 2,
+        x: box.x + box.w / 2 - drawn.at.x,
+        y: box.y + box.h / 2 + drawn.at.lift,
         r: Math.max(box.w, box.h) / 2,
       },
     };

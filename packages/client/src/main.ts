@@ -42,6 +42,7 @@ function frame(t: number): void {
   last = t;
   const events: GameEvent[] = [];
   const steps = Math.max(1, Math.ceil(real / MAX_STEP_REAL_MS));
+  controls.settle({ world, cam, shown, now: t });
   const commands = controls.take();
   for (let i = 0; i < steps; i++) {
     const given = i === 0 ? commands : [];

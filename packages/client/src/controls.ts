@@ -39,6 +39,11 @@ const EDGE_STEP = 6;
 const MARGIN = { item: 15, structure: 40 } as const;
 /** Pointing at the same thing again this soon tells no one anything new. */
 const POINT_AGAIN_MS = 1_500;
+/**
+ * A mouse moves a live ring only once it has rested this long on something
+ * else, so one crossing a Kith on its way to the talk box leaves it be.
+ */
+const HOVER_MS = 300;
 /** The hand counts as where the player is for this long after it moved. */
 const HAND_MS = 20_000;
 /** A flung ball flies at most this fast, in px per real second… */
@@ -58,8 +63,6 @@ interface Press {
   readonly at: number;
   /** Where the entity stands from the pointer, for structures. */
   readonly offset: number;
-  /** Where the ring stands from the entity, when it points at it. */
-  readonly ringDx: number | null;
   lastX: number;
   lastAt: number;
   /** The pointer's speed along the ground, in world px per real second. */
@@ -90,6 +93,7 @@ export class Controls {
   private pan: { readonly from: number; readonly x: number } | null = null;
   private hand: { readonly x: number; readonly at: number } | null = null;
   private pointed: { readonly target: Target; at: number } | null = null;
+  private hover: { readonly hit: Hit; readonly since: number } | null = null;
 
   constructor(
     private readonly registry: Registry,
@@ -112,6 +116,7 @@ export class Controls {
 
   down(m: Moment, p: ViewPoint): Camera {
     if (this.press !== null || this.pan !== null) return m.cam;
+    this.hover = null;
     const jump = minimapWorldX(p.x, p.y);
     if (jump !== null) return panCamera(m.cam, centredOn(jump), m.now);
     this.hand = { x: p.x + m.cam.x, at: m.now };
@@ -128,7 +133,6 @@ export class Controls {
       this.touchKith(m, entity);
     } else if (type.body.draggable === true || type.body.motion !== undefined) {
       const kind = type.body.carryable === true ? 'item' : 'structure';
-      const ring = m.shown.pointing;
       const x = p.x + m.cam.x;
       this.press = {
         id: entity.id,
@@ -139,10 +143,6 @@ export class Controls {
         fromX: x,
         at: m.now,
         offset: entity.x - x,
-        ringDx:
-          ring?.target.kind === 'entity' && ring.target.id === entity.id
-            ? ring.x - entity.x
-            : null,
         lastX: x,
         lastAt: m.now,
         vx: 0,
@@ -165,10 +165,7 @@ export class Controls {
     this.hand = { x, at: m.now };
     const press = this.press;
     if (press === null) {
-      if (mouse) {
-        const hit = this.hitAt(m, p);
-        if (hit !== null) this.pointAt(m, hit);
-      }
+      if (mouse) this.hoverOver(m, this.hitAt(m, p));
       return m.cam;
     }
     const dt = Math.max(1, m.now - press.lastAt);
@@ -183,10 +180,6 @@ export class Controls {
     press.x = clamp(x + offset, margin, WORLD_W - margin);
     this.queue.push({ type: 'drag', entity: press.id, x: press.x });
     if (press.kind === 'item') m.shown.held = { id: press.id, y: p.y };
-    const ring = m.shown.pointing;
-    if (ring !== null && press.ringDx !== null) {
-      m.shown.point({ ...ring, x: press.x + press.ringDx }, m.now);
-    }
     if (p.x > VIEW_W - EDGE)
       return panCamera(m.cam, m.cam.x + EDGE_STEP, m.now);
     if (p.x < EDGE) return panCamera(m.cam, m.cam.x - EDGE_STEP, m.now);
@@ -221,7 +214,16 @@ export class Controls {
 
   /** The pointer leaves the view: the hand is gone, unless it holds something. */
   leave(): void {
+    this.hover = null;
     if (this.press === null) this.hand = null;
+  }
+
+  /** Moves the ring to where the mouse has rested long enough. */
+  settle(m: Moment): void {
+    const { hover } = this;
+    if (hover === null || m.now - hover.since < HOVER_MS) return;
+    this.hover = null;
+    this.pointAt(m, hover.hit);
   }
 
   /** Says `text` to the selected Kith, naming what the player points at. */
@@ -234,6 +236,10 @@ export class Controls {
       text: said,
       ...(pointing === null ? {} : { pointing }),
     });
+    const kith = m.world.selectedKith && m.world.entities[m.world.selectedKith];
+    if (kith) {
+      m.shown.floatUp(`“${said}”`, kith.x + 10, GROUND - 100, '#6fbf93', m.now);
+    }
   }
 
   /** What the talk box suggests saying. */
@@ -279,6 +285,20 @@ export class Controls {
     const sky = m.shown.pointing?.in === 'sky';
     const scene = sceneOf(m.world, this.registry, m.now, sky);
     return hitTest(scene, m.cam, p, m.shown.held);
+  }
+
+  /** Points where the mouse is at once, unless that would move a live ring. */
+  private hoverOver(m: Moment, hit: Hit | null): void {
+    const live = this.pointingAt(m);
+    if (hit === null || live === null || sameTarget(live, hit.target)) {
+      this.hover = null;
+      if (hit !== null) this.pointAt(m, hit);
+      return;
+    }
+    if (this.hover === null || !sameTarget(this.hover.hit.target, hit.target)) {
+      this.hover = { hit, since: m.now };
+    }
+    this.settle(m);
   }
 
   /** Rings what is pointed at, and tells the Kith unless it was just pointed at. */
