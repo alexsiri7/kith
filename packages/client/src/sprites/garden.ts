@@ -17,7 +17,7 @@ const shade = (scene: Scene, day: string, night: string) =>
   mix(day, night, Math.min(1, scene.dark));
 
 /** Its zone's span, `[x - w/2, x + w/2]`, as the engine has it. */
-export function spanOf(entity: Entity, scene: Scene): [number, number] {
+function spanOf(entity: Entity, scene: Scene): [number, number] {
   const half = (scene.registry.types.get(entity.type)?.body.w ?? 0) / 2;
   return [entity.x - half, entity.x + half];
 }

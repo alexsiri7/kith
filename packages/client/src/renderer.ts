@@ -1,5 +1,6 @@
 import {
   weatherAt,
+  zonesOf,
   type Entity,
   type Mind,
   type Registry,
@@ -17,7 +18,6 @@ import {
   drawPrecipitation,
   drawSky,
 } from './sky.js';
-import { spanOf } from './sprites/garden.js';
 import { spriteOf } from './sprites/index.js';
 import {
   LAYERS,
@@ -128,9 +128,10 @@ export function render(
   drawSky(g, weather, dark, t, cam.x);
   g.save();
   g.translate(-cam.x, 0);
-  const gaps = Object.values(world.entities)
-    .filter((entity) => registry.types.get(entity.type)?.zone !== undefined)
-    .map((entity) => spanOf(entity, scene));
+  const gaps = zonesOf(world, registry).map(({ lo, hi }): [number, number] => [
+    lo,
+    hi,
+  ]);
   drawGround(g, weather, dark, cam.x, gaps);
   for (const { entity, sprite, at } of visible(world, registry, cam)) {
     sprite.draw(g, entity, scene, at);

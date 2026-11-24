@@ -1,3 +1,5 @@
+import { nextFloat, seedStream } from '@kith/engine';
+
 /** The part of the 2D canvas API the renderer draws with. */
 export type Paint = Pick<
   CanvasRenderingContext2D,
@@ -50,13 +52,8 @@ function channels(hex: string): number[] {
 }
 
 /** A stable number in [0, 1) for `id`, for looks the world does not store. */
-export function idHash(id: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < id.length; i++) {
-    h = Math.imul(h ^ id.charCodeAt(i), 16777619);
-  }
-  return (h >>> 0) / 4294967296;
-}
+export const idHash = (id: string): number =>
+  nextFloat(seedStream(0, id)).value;
 
 export function disc(g: Paint, x: number, y: number, r: number): void {
   g.beginPath();
