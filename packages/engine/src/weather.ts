@@ -127,9 +127,10 @@ export function weatherBetween(
       storms++;
     }
   }
-  let thawed = thawedAt(seed, from);
+  const origin = Math.floor(from / SAMPLE_MS) * SAMPLE_MS;
+  let thawed = thawedAt(seed, origin);
   let frost = false;
-  for (let t = from + SAMPLE_MS; t <= to && !frost; t += SAMPLE_MS) {
+  for (let t = origin + SAMPLE_MS; t <= to && !frost; t += SAMPLE_MS) {
     const { temp } = weatherAt(seed, t);
     if (thawed && temp < 1) frost = true;
     if (temp > 3) thawed = true;
@@ -141,6 +142,11 @@ export function weatherBetween(
  * Whether a drop below 1 °C would count as frost just after `t`: the prototype
  * carries this across absences, so it is read from the last sample at or
  * before `t` that was below 1 °C or above 3 °C. The world began thawed.
+ *
+ * `t` must already be a multiple of `SAMPLE_MS` (the fixed grid the
+ * prototype's own tick cadence samples on, anchored at the world's epoch) —
+ * callers that read an arbitrary `from` must floor it to that grid first, or
+ * the walk starts on a lattice phase-shifted from the one it is meant to read.
  */
 function thawedAt(seed: number, t: number): boolean {
   for (let s = t; s >= 0; s -= SAMPLE_MS) {
