@@ -175,7 +175,7 @@ const SPECS: Readonly<Record<string, readonly CaseSpec[]>> = {
       with: [{ id: 'river', type: 'river', x: X }],
     },
     {
-      label: 'selected, among others',
+      label: 'selected, with its ring and name',
       init: { state: { ...adult, name: 'Pip' } },
       with: [kithAt('Moss', X + 300)],
     },
@@ -321,11 +321,11 @@ const SPECS: Readonly<Record<string, readonly CaseSpec[]>> = {
   ],
   butterfly: [
     { label: 'flying', init: {} },
-    { label: 'hidden', init: { state: { hidden: true } } },
+    { label: 'hidden (draws nothing)', init: { state: { hidden: true } } },
   ],
   shade: [
-    { label: 'by day', init: {} },
-    { label: 'at night', init: {}, at: MIDNIGHT },
+    { label: 'by day (an unseen resting spot)', init: {} },
+    { label: 'at night (an unseen resting spot)', init: {}, at: MIDNIGHT },
   ],
 };
 

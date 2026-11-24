@@ -268,7 +268,7 @@ exports[`the gallery > draws butterfly: flying 1`] = `
 ]
 `;
 
-exports[`the gallery > draws butterfly: hidden 1`] = `[]`;
+exports[`the gallery > draws butterfly: hidden (draws nothing) 1`] = `[]`;
 
 exports[`the gallery > draws cactus: at night 1`] = `
 [
@@ -1676,7 +1676,7 @@ exports[`the gallery > draws kith: scared 1`] = `
 ]
 `;
 
-exports[`the gallery > draws kith: selected, among others 1`] = `
+exports[`the gallery > draws kith: selected, with its ring and name 1`] = `
 [
   "save()",
   "translate(400, 360)",
@@ -2297,9 +2297,9 @@ exports[`the gallery > draws river: bridge raised 1`] = `
 ]
 `;
 
-exports[`the gallery > draws shade: at night 1`] = `[]`;
+exports[`the gallery > draws shade: at night (an unseen resting spot) 1`] = `[]`;
 
-exports[`the gallery > draws shade: by day 1`] = `[]`;
+exports[`the gallery > draws shade: by day (an unseen resting spot) 1`] = `[]`;
 
 exports[`the gallery > draws shelter: damaged 1`] = `
 [
