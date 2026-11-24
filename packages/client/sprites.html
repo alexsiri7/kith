@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kith sprites</title>
+    <style>
+      body {
+        margin: 1rem;
+        font-family: system-ui, sans-serif;
+        background: #1d2622;
+        color: #e8efe9;
+      }
+      #gallery {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+      }
+      figure {
+        margin: 0;
+      }
+      canvas {
+        display: block;
+        background: #a9cfe0;
+      }
+      figcaption {
+        font-size: 0.8rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Every entity type, in several states</h1>
+    <div id="gallery"></div>
+    <script type="module" src="/src/sprites-page.ts"></script>
+  </body>
+</html>
