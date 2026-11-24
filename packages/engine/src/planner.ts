@@ -1024,8 +1024,8 @@ export function planStep(
   }
   const { task } = plannerOf(world, self);
   world = walk(world, self, scene, dtMs, events);
-  // Pulling a lever changes the zones.
-  if (task?.kind === 'lever') scene = sceneOf(world, self);
+  // Walking can pull a lever, which changes the zones.
+  scene = sceneOf(world, self);
   if (task === null && live) {
     world = name(world, self, scene, presence, events);
   }

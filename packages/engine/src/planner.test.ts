@@ -606,6 +606,8 @@ describe('Tock feeds a hungry Kith', () => {
       2 * MINUTE,
     );
     expect(ate.world.entities['cake-1']).toBeUndefined();
+    expect(said(ate.events, 'machine.')).toBe(0);
+    expect(ate.events.filter((e) => e.type === 'tockBought')).toEqual([]);
 
     const later = run(ate.world, never, 5 * MINUTE).world;
     const again = withNeeds(later, 'pip', { hunger: 0.85 });
@@ -870,6 +872,42 @@ describe('Tock warns Kith off hazards', () => {
     });
     expect(mindOf(world, 'pip').opinions.river).toBeCloseTo(-0.12);
     expect(lexiconOf(world, registry, 'pip').water?.meaning).toBe('water');
+  });
+
+  it('not off a river it has just lowered the bridge over', () => {
+    const start = garden({
+      kith: {
+        ann: { x: 1500 },
+        pip: {
+          x: 1110,
+          biases: [{ verb: 'kick', until: CALM + HOUR, strength: 2 }],
+        },
+      },
+      tock: 1115,
+      tockState: { idleUntil: CALM + HOUR, nextWarn: CALM + HOUR },
+      entities: [RIVER, LEVER, { id: 'ball', type: 'ball', x: 1700 }],
+    });
+    // Once Pip is on its way, Tock finds the Kith it escorts is across the river.
+    const going = run(start, never, 1_000).world;
+    expect(mindOf(going, 'pip').act?.verb).toBe('kick');
+    const tock = going.entities.tock!;
+    const escorting = {
+      ...going,
+      entities: {
+        ...going.entities,
+        tock: {
+          ...tock,
+          state: {
+            ...tockOf(going),
+            nextWarn: 0,
+            task: { kind: 'escort', kith: 'ann', until: CALM + HOUR },
+          },
+        },
+      },
+    };
+    const { world, events } = run(escorting, saidIt('bridge!'), 10_000);
+    expect(bridge(world)).toBe(true);
+    expect(events.filter((e) => e.type === 'warned')).toEqual([]);
   });
 
   it('off a hazard they go for, and not again for a while', () => {
