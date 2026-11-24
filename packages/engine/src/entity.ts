@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { AffordanceDef, EffectList, OutcomeResult } from './affordance.js';
 import type { AuraDef } from './aura.js';
+import type { CritterDef } from './critter.js';
 import type { LanguageDef } from './language.js';
 import type { LifecycleDef } from './lifecycle.js';
 import type { MindDef } from './mind.js';
@@ -103,6 +104,8 @@ export interface EntityType<S = unknown> {
   readonly planner?: PlannerDef;
   /** How each entity of the type affects the needs of minds near it. */
   readonly aura?: AuraDef;
+  /** Makes each entity of the type potter about, flee and hide by itself. */
+  readonly critter?: CritterDef;
   readonly sprite: SpriteRef;
 }
 

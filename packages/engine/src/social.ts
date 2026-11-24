@@ -18,6 +18,7 @@ import {
   type LanguageDef,
 } from './language.js';
 import {
+  freeToAct,
   TRAITS,
   type Genome,
   type Levels,
@@ -278,9 +279,7 @@ function memberOf(
 const hatched = (member: Member) =>
   member.mind.alive && member.mind.stage !== 'egg';
 
-/** Hatched, alive, awake and on dry land. */
-const about = (member: Member) =>
-  hatched(member) && !member.mind.asleep && member.mind.inZone === null;
+const about = (member: Member) => freeToAct(member.mind);
 
 /** Unchecked, for speed: states are validated when entities are created. */
 function withState(

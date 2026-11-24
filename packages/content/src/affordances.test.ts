@@ -276,11 +276,12 @@ describe('eating', () => {
     verb: 'eat',
   });
 
-  it('uses up seed cake, a berry or honey, and relieves hunger', () => {
+  it('uses up seed cake, a berry, honey or a brown mushroom, and relieves hunger', () => {
     for (const [type, hunger] of [
       ['cake', 0.45],
       ['berry', 0.25],
       ['honey', 0.3],
+      ['mushroom-brown', 0.2],
     ] as const) {
       const world = withPip(
         garden(1, { id: 'food', type, x: 5, state: { born: NOW } }),

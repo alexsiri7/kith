@@ -275,6 +275,10 @@ export type Genome = Mind['genome'];
 export const TRAITS = genome.keyof().options;
 export type Trait = (typeof TRAITS)[number];
 
+/** Hatched, alive, awake and on dry land: free to act in the world. */
+export const freeToAct = (mind: Mind) =>
+  mind.alive && mind.stage !== 'egg' && !mind.asleep && mind.inZone === null;
+
 export interface MindContent {
   readonly needs: ReadonlySet<NeedId>;
   readonly verbs: ReadonlySet<VerbId>;
