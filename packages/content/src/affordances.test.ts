@@ -1,13 +1,21 @@
 import {
+  aurasReaching,
   createEntity,
   createWorld,
+  engage,
   GARDEN_TIME_SCALE,
   interact,
+  lexiconOf,
   serialiseWorld,
   step,
+  think,
+  wish,
   type Actor,
+  type Command,
   type EntityInit,
   type Interaction,
+  type Presence,
+  type StepContext,
   type World,
 } from '@kith/engine';
 import { describe, expect, it } from 'vitest';
@@ -19,9 +27,10 @@ const player: Actor = { kind: 'player' };
 
 function garden(seed: number, ...inits: EntityInit[]): World {
   const world = createWorld(seed);
-  const entities = [{ id: 'pip', type: 'kith', x: 0 }, ...inits].map((init) =>
-    createEntity(registry, init),
-  );
+  const entities = [
+    { id: 'pip', type: 'kith', x: 0, state: { stage: 'adult' } },
+    ...inits,
+  ].map((init) => createEntity(registry, init));
   return {
     ...world,
     clock: { ...world.clock, simTime: NOW },
@@ -228,5 +237,318 @@ describe('food machine use', () => {
       ok: false,
       reason: 'food-machine cannot be used for use now',
     });
+  });
+});
+
+const REAL = GARDEN_TIME_SCALE;
+const HOUR = 3_600_000;
+const away: Presence = { watching: false };
+const live: StepContext = { registry, presence: away, live: true };
+
+/** Steps the garden in one-second steps for `ms`, applying `commands` first. */
+function run(world: World, ms: number, commands: Command[] = []): World {
+  for (let t = 0; t < ms; t += 1000) {
+    world = step(world, 1000, t === 0 ? commands : [], live).world;
+  }
+  return world;
+}
+
+/** Pip's needs after `ms` of drift, at whatever it chose to do meanwhile. */
+function drifted(world: World, ms: number, presence: Presence = away) {
+  return needsOf(think(world, registry, presence, 'pip', ms).world);
+}
+
+const withPip = (world: World, state: Record<string, unknown>): World => {
+  const pip = world.entities.pip!;
+  return {
+    ...world,
+    entities: {
+      ...world.entities,
+      pip: { ...pip, state: { ...(pip.state as object), ...state } },
+    },
+  };
+};
+
+describe('eating', () => {
+  const eat = (target: string): Interaction => ({
+    actor: pip,
+    target,
+    verb: 'eat',
+  });
+
+  it('uses up seed cake, a berry or honey, and relieves hunger', () => {
+    for (const [type, hunger] of [
+      ['cake', 0.45],
+      ['berry', 0.25],
+      ['honey', 0.3],
+    ] as const) {
+      const world = withPip(
+        garden(1, { id: 'food', type, x: 5, state: { born: NOW } }),
+        { needs: { ...needsOf(garden(1)), hunger: 0.8 } },
+      );
+      const { world: fed, events, valence } = resolved(world, eat('food'));
+      expect(fed.entities.food).toBeUndefined();
+      expect(needsOf(fed).hunger).toBeCloseTo(0.8 - hunger);
+      expect(events).toEqual([{ type: 'ate', actor: 'pip', target: 'food' }]);
+      expect(valence).toBe(0.4);
+      const rotten = garden(1, {
+        id: 'food',
+        type,
+        x: 5,
+        state: { rotten: true },
+      });
+      expect(interact(rotten, registry, eat('food')).ok).toBe(false);
+    }
+  });
+
+  it('takes a carrot once it is grown, and the slot grows another', () => {
+    const slot = (growth: number) =>
+      garden(1, { id: 'carrot', type: 'carrot', x: 5, state: { growth } });
+    expect(interact(slot(0.9), registry, eat('carrot')).ok).toBe(false);
+    const { world } = resolved(slot(1), eat('carrot'));
+    expect(stateOf(world, 'carrot').growth).toBe(0);
+    expect(needsOf(world).hunger).toBe(0);
+  });
+
+  it('takes a berry from a bush while it has any', () => {
+    const bush = (berries: number) =>
+      garden(1, {
+        id: 'bush',
+        type: 'berry-bush',
+        x: 5,
+        state: { berries },
+      });
+    const { world } = resolved(bush(2), eat('bush'));
+    expect(stateOf(world, 'bush').berries).toBe(1);
+    expect(needsOf(world).hunger).toBeCloseTo(0.05);
+    expect(interact(bush(0), registry, eat('bush')).ok).toBe(false);
+  });
+});
+
+describe('ball', () => {
+  const motionOf = (world: World) =>
+    stateOf(world, 'ball') as { vx: number; h: number; vh: number };
+  const kick = (power: number): Command => ({
+    type: 'kick',
+    target: 'ball',
+    dir: 1,
+    power,
+  });
+
+  it('flies when kicked, bounces, and rolls to rest', () => {
+    const world = garden(1, { id: 'ball', type: 'ball', x: 300 });
+    const flying = run(world, 1000, [kick(30)]);
+    expect(motionOf(flying).h).toBeGreaterThan(0);
+    const rested = run(flying, 120_000);
+    expect(motionOf(rested)).toEqual({ vx: 0, h: 0, vh: 0 });
+    expect(rested.entities.ball!.x).toBeGreaterThan(400);
+  });
+
+  it('kicked into the river with the bridge up, floats to the bank', () => {
+    const world = garden(
+      1,
+      { id: 'river', type: 'river', x: 1240 },
+      { id: 'ball', type: 'ball', x: 1100 },
+    );
+    const ashore = run(world, 120_000, [kick(20)]);
+    expect(motionOf(ashore)).toEqual({ vx: 0, h: 0, vh: 0 });
+    // The river spans [1180, 1300]; the ball lands in it and drifts back out.
+    expect(ashore.entities.ball!.x).toBeLessThan(1180);
+    expect(ashore.entities.ball!.x).toBeGreaterThanOrEqual(1180 - 14);
+  });
+
+  it('relieves a Kith’s boredom at play, which ends with a kick', () => {
+    const world = garden(1, { id: 'ball', type: 'ball', x: 5 });
+    const play: Interaction = { actor: pip, target: 'ball', verb: 'play' };
+    const engaged = engage(world, registry, play, HOUR / 10);
+    if (!engaged.ok) throw new Error(engaged.reason);
+    expect(needsOf(engaged.world).bored).toBeCloseTo(0.3 - 0.12);
+    const { vx, h, vh } = motionOf(resolved(world, play).world);
+    expect(Math.abs(vx)).toBeGreaterThanOrEqual(60 / REAL);
+    expect(Math.abs(vx)).toBeLessThanOrEqual(130 / REAL);
+    expect({ h, vh }).toEqual({ h: 0, vh: 0 });
+  });
+});
+
+describe('doll', () => {
+  const lonely = { needs: { ...needsOf(garden(1)), lonely: 0.5, tired: 0.5 } };
+
+  it('relieves loneliness and fear while hugged', () => {
+    const world = withPip(garden(1, { id: 'doll', type: 'doll', x: 5 }), {
+      needs: { ...needsOf(garden(1)), lonely: 0.5, fear: 0.5 },
+    });
+    const engaged = engage(
+      world,
+      registry,
+      { actor: pip, target: 'doll', verb: 'hug' },
+      HOUR / 10,
+    );
+    if (!engaged.ok) throw new Error(engaged.reason);
+    expect(needsOf(engaged.world)).toMatchObject({
+      lonely: expect.closeTo(0.5 - 0.035),
+      fear: expect.closeTo(0.5 - 0.04),
+    });
+  });
+
+  it('halves loneliness growing beside it while the player is away', () => {
+    const asleep = { ...lonely, asleep: true };
+    const alone = withPip(garden(1), asleep);
+    const hugging = withPip(
+      garden(1, { id: 'doll', type: 'doll', x: 40 }),
+      asleep,
+    );
+    const grown = (world: World, presence?: Presence) =>
+      drifted(world, HOUR, presence).lonely! - 0.5;
+    expect(grown(hugging)).toBeCloseTo(grown(alone) / 2);
+    const watched: Presence = { watching: true, cameraX: 0, handX: 2000 };
+    expect(grown(hugging, watched)).toBeCloseTo(grown(alone, watched));
+  });
+
+  it('is carried to bed by a tired Kith resting in a shelter', () => {
+    const tired = withPip(
+      garden(
+        1,
+        { id: 'doll', type: 'doll', x: 20 },
+        { id: 'shelter', type: 'shelter', x: 80 },
+      ),
+      { needs: { ...needsOf(garden(1)), tired: 0.6 } },
+    );
+    const wished = wish(tired, registry, 'pip', [
+      { verb: 'rest-in', target: 'shelter' },
+    ]);
+    const setOut = run(wished, 1000);
+    expect(setOut.entities.doll?.carriedBy).toBe('pip');
+    const abed = run(setOut, 200_000);
+    expect(stateOf(abed, 'pip').asleep).toBe(true);
+    expect(Math.abs(abed.entities.pip!.x - 80)).toBeLessThan(14);
+    expect(abed.entities.doll).not.toHaveProperty('carriedBy');
+    expect(abed.entities.doll!.x).toBe(abed.entities.pip!.x);
+  });
+});
+
+describe('top play', () => {
+  it('relieves boredom faster while the top spins', () => {
+    const world = garden(1, { id: 'top', type: 'top', x: 5 });
+    const play: Interaction = { actor: pip, target: 'top', verb: 'play' };
+    const engaged = engage(world, registry, play, HOUR / 10);
+    if (!engaged.ok) throw new Error(engaged.reason);
+    expect(needsOf(engaged.world).bored).toBeCloseTo(0.3 - 0.08);
+    // Beside it while it spins, boredom falls a further 1 an hour.
+    const spinning = resolved(world, { ...play, verb: 'spin' }).world;
+    const extra = (asleep: boolean) =>
+      drifted(withPip(spinning, { asleep }), HOUR / 10).bored! -
+      drifted(withPip(world, { asleep }), HOUR / 10).bored!;
+    expect(extra(false)).toBeCloseTo(-0.1);
+    expect(extra(true)).toBeCloseTo(0);
+  });
+});
+
+describe('shelter', () => {
+  const shelter = (state: Record<string, unknown> = {}) =>
+    garden(1, { id: 'shelter', type: 'shelter', x: 30, state });
+  const rest: Interaction = { actor: pip, target: 'shelter', verb: 'rest-in' };
+
+  it('is no place to rest while storm-damaged', () => {
+    expect(interact(shelter({ damaged: true }), registry, rest)).toEqual({
+      ok: false,
+      reason: 'shelter cannot be used for rest-in now',
+    });
+    expect(interact(shelter(), registry, rest).ok).toBe(true);
+  });
+
+  it('sends a tired Kith that rests there to sleep', () => {
+    const world = withPip(shelter(), {
+      needs: { ...needsOf(garden(1)), tired: 0.6 },
+    });
+    const wished = wish(world, registry, 'pip', [
+      { verb: 'rest-in', target: 'shelter' },
+    ]);
+    const rested = run(wished, 200_000);
+    expect(stateOf(rested, 'pip').last).toMatchObject({ verb: 'rest-in' });
+    expect(stateOf(rested, 'pip').asleep).toBe(true);
+  });
+
+  it('eases fear twice as fast within reach while it is sound', () => {
+    const afraid = {
+      asleep: true,
+      needs: { ...needsOf(garden(1)), fear: 0.5 },
+    };
+    const eased = (world: World) => 0.5 - drifted(world, HOUR / 10).fear!;
+    const open = eased(withPip(garden(1), afraid));
+    expect(eased(withPip(shelter(), afraid))).toBeCloseTo(2 * open);
+    expect(eased(withPip(shelter({ damaged: true }), afraid))).toBeCloseTo(
+      open,
+    );
+  });
+});
+
+describe('music box', () => {
+  const box = (playingUntil = 0) =>
+    garden(1, {
+      id: 'box',
+      type: 'music-box',
+      x: 300,
+      state: { playingUntil },
+    });
+  const use: Interaction = { actor: player, target: 'box', verb: 'use' };
+
+  it('plays for thirty seconds, and cannot be started again meanwhile', () => {
+    const { world } = resolved(box(), use);
+    expect(stateOf(world, 'box').playingUntil).toBe(NOW + 30_000 * REAL);
+    expect(interact(world, registry, use).ok).toBe(false);
+    expect(interact(world, registry, { ...use, actor: pip }).ok).toBe(false);
+  });
+
+  it('relieves the boredom of awake Kith in earshot, who dance', () => {
+    const bored = { needs: { ...needsOf(garden(1)), bored: 0.5 } };
+    const playing = withPip(box(NOW + HOUR), bored);
+    const quiet = withPip(box(), bored);
+    const lift = (world: World) =>
+      drifted(world, HOUR / 10).bored! - drifted(quiet, HOUR / 10).bored!;
+    expect(lift(playing)).toBeCloseTo(-0.06);
+    expect(aurasReaching(playing, registry, 'pip')).toMatchObject([
+      { id: 'box' },
+    ]);
+    const out = {
+      ...playing,
+      entities: {
+        ...playing.entities,
+        box: { ...playing.entities.box!, x: 381 },
+      },
+    };
+    expect(aurasReaching(out, registry, 'pip')).toEqual([]);
+    expect(lift(out)).toBeCloseTo(0);
+    const asleep = { ...bored, asleep: true };
+    expect(
+      drifted(withPip(box(NOW + HOUR), asleep), HOUR / 10).bored! -
+        drifted(withPip(box(), asleep), HOUR / 10).bored!,
+    ).toBeCloseTo(0);
+  });
+});
+
+describe('word board use', () => {
+  const board = (seed: number) =>
+    ({
+      ...garden(seed, { id: 'board', type: 'word-board', x: 200 }),
+      selectedKith: 'pip',
+    }) satisfies World;
+  const use: Interaction = { actor: player, target: 'board', verb: 'use' };
+  const learned = (world: World) => lexiconOf(world, registry, 'pip').food;
+
+  it('shows the selected Kith its next unknown word for twelve seconds', () => {
+    const { world } = resolved(board(1), use);
+    expect(stateOf(world, 'board')).toEqual({
+      shown: 1,
+      shownUntil: NOW + 12_000 * REAL,
+    });
+    expect(learned(world)).toMatchObject({ meaning: 'food' });
+  });
+
+  it('teaches a Kith that uses it itself more strongly', () => {
+    const byKith = resolved(board(1), { ...use, actor: pip }).world;
+    const byPlayer = resolved(board(1), use).world;
+    expect(learned(byKith)!.strength).toBeGreaterThan(
+      learned(byPlayer)!.strength,
+    );
   });
 });

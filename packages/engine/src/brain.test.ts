@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import type { AffordanceDef } from './affordance.js';
-import { attend, decide, feedback, intend, mindOf, think } from './brain.js';
+import { aurasReaching } from './aura.js';
+import {
+  attend,
+  decide,
+  feedback,
+  intend,
+  mindOf,
+  think,
+  wish,
+} from './brain.js';
 import type { Command } from './command.js';
 import { createEntity, type EntityInit, type EntityType } from './entity.js';
 import type { GameEvent } from './event.js';
@@ -720,5 +729,245 @@ describe('sleep', () => {
     expect(mindOf(asleep, 'pip').asleep).toBe(true);
     const rested = run(asleep, 5 * HOUR, 60_000).world;
     expect(mindOf(rested, 'pip').asleep).toBe(false);
+  });
+});
+
+describe('auras', () => {
+  const doll: EntityType = {
+    ...thing('doll', 'toy', []),
+    aura: { within: 60, drift: { lonely: 0.5 } },
+  };
+  const box: EntityType = {
+    ...thing('box', 'gadget', []),
+    state: z.object({ playingUntil: z.number().default(0) }),
+    aura: {
+      within: 300,
+      when: { gt: [{ state: 'playingUntil' }, 'now'] },
+      relief: { bored: -0.6 },
+    },
+  };
+  const auraRegistry = createRegistry({
+    types: [kith, doll, box],
+    needs: ['hunger', 'bored', 'lonely', 'fear', 'tired'],
+    meanings: [],
+    verbs: ['eat', 'poke'],
+  });
+  function near(pip: Partial<Mind>, ...inits: EntityInit[]): World {
+    const entities = [
+      { id: 'pip', type: 'kith', x: 1000, state: pip },
+      ...inits,
+    ];
+    return {
+      ...createWorld(7),
+      clock: { ...createWorld(7).clock, simTime: NOW },
+      entities: Object.fromEntries(
+        entities.map((init) => [init.id, createEntity(auraRegistry, init)]),
+      ),
+    };
+  }
+  const after = (world: World, presence: Presence = away) =>
+    mindOf(think(world, auraRegistry, presence, 'pip', HOUR / 10).world, 'pip')
+      .needs;
+  const asleep = { asleep: true, needs: needs({ lonely: 0.5, tired: 0.5 }) };
+
+  it('scale the drift of minds within reach while the player is away', () => {
+    expect(after(near(asleep)).lonely).toBeCloseTo(0.51);
+    const beside = near(asleep, { id: 'doll', type: 'doll', x: 1050 });
+    expect(after(beside).lonely).toBeCloseTo(0.505);
+    const far = near(asleep, { id: 'doll', type: 'doll', x: 1070 });
+    expect(after(far).lonely).toBeCloseTo(0.51);
+    const watching = { watching: true, cameraX: 0, handX: 1500 } as const;
+    expect(after(beside, watching).lonely).toBeCloseTo(0.502);
+  });
+
+  it('count once however many entities of a type reach a mind', () => {
+    const two = near(
+      asleep,
+      { id: 'doll', type: 'doll', x: 1010 },
+      { id: 'doll-2', type: 'doll', x: 990 },
+    );
+    expect(after(two).lonely).toBeCloseTo(0.505);
+    expect(aurasReaching(two, auraRegistry, 'pip')).toEqual([
+      { id: 'doll', type: 'doll', aura: doll.aura },
+    ]);
+  });
+
+  it('reach from where a carrier stands, but not from the player’s hand', () => {
+    const carried = near(
+      asleep,
+      { id: 'tom', type: 'kith', x: 1040 },
+      { id: 'doll', type: 'doll', x: 1500, carriedBy: 'tom' },
+    );
+    expect(aurasReaching(carried, auraRegistry, 'pip')).toHaveLength(1);
+    const held = near(asleep, {
+      id: 'doll',
+      type: 'doll',
+      x: 1000,
+      heldByPlayer: true,
+    });
+    expect(aurasReaching(held, auraRegistry, 'pip')).toEqual([]);
+  });
+
+  it('relieve awake minds while their condition holds', () => {
+    const playing = { id: 'box', type: 'box', x: 1200 };
+    const awake = { needs: needs({ bored: 0.5 }) };
+    const on = near(awake, { ...playing, state: { playingUntil: NOW + HOUR } });
+    // 0.1 an hour of boredom, less 0.6 an hour while the box plays.
+    expect(after(on).bored).toBeCloseTo(0.5 - 0.05);
+    expect(after(near(awake, playing)).bored).toBeCloseTo(0.51);
+    const sleeping = near(
+      { asleep: true, needs: needs({ bored: 0.5 }) },
+      { ...playing, state: { playingUntil: NOW + HOUR } },
+    );
+    expect(after(sleeping).bored).toBeCloseTo(0.5);
+  });
+
+  it('must name known needs, scale by sound factors and read known fields', () => {
+    const create = () =>
+      createRegistry({
+        types: [
+          kith,
+          {
+            ...box,
+            aura: {
+              within: -1,
+              when: { is: 'open' },
+              drift: { thirst: 2, lonely: -1 },
+            },
+          },
+        ],
+        needs: ['hunger', 'bored', 'lonely', 'fear', 'tired'],
+        meanings: [],
+        verbs: ['eat', 'poke'],
+      });
+    for (const problem of [
+      'type "box" aura reaches a negative distance',
+      'type "box" aura changes unknown need "thirst"',
+      'type "box" aura scales a drift by a negative factor',
+      'type "box" aura reads unknown state field "open"',
+    ]) {
+      expect(create).toThrow(problem);
+    }
+  });
+});
+
+describe('bringing things along', () => {
+  const rest: AffordanceDef = {
+    verb: 'rest-in',
+    actors: ['kith'],
+    approach: 'inside',
+    duration: [30_000, 30_000],
+    brings: { types: ['doll'], within: 50 },
+    outcomes: [{ effects: [], valence: 0 }],
+  };
+  const bringRegistry = createRegistry({
+    types: [kith, thing('bed', 'structure', [rest]), thing('doll', 'toy', [])],
+    needs: ['hunger', 'bored', 'lonely', 'fear', 'tired'],
+    meanings: [],
+    verbs: ['eat', 'poke', 'rest-in'],
+  });
+  function room(...inits: EntityInit[]): World {
+    const entities = [
+      { id: 'pip', type: 'kith', x: 1000, state: { needs: needs({}) } },
+      { id: 'bed', type: 'bed', x: 1100 },
+      ...inits,
+    ];
+    return {
+      ...createWorld(7),
+      clock: { ...createWorld(7).clock, simTime: NOW },
+      entities: Object.fromEntries(
+        entities.map((init) => [init.id, createEntity(bringRegistry, init)]),
+      ),
+    };
+  }
+  const ctx: StepContext = {
+    registry: bringRegistry,
+    presence: away,
+    live: true,
+  };
+  function live(world: World, ms: number): World {
+    for (let t = 0; t < ms; t += 1000) world = step(world, 1000, [], ctx).world;
+    return world;
+  }
+  const toBed = (world: World) =>
+    wish(world, bringRegistry, 'pip', [{ verb: 'rest-in', target: 'bed' }]);
+
+  it('takes the nearest loose one within reach, and puts it down when done', () => {
+    const world = toBed(
+      room(
+        { id: 'doll', type: 'doll', x: 1040 },
+        { id: 'doll-2', type: 'doll', x: 980 },
+        { id: 'doll-3', type: 'doll', x: 1200 },
+      ),
+    );
+    const setOut = live(world, 1000);
+    expect(mindOf(setOut, 'pip').act?.verb).toBe('rest-in');
+    expect(setOut.entities['doll-2']?.carriedBy).toBe('pip');
+    expect(setOut.entities.doll?.carriedBy).toBeUndefined();
+    expect(setOut.entities['doll-3']?.carriedBy).toBeUndefined();
+    // Ten seconds' walk, then thirty resting.
+    const rested = live(setOut, 45_000);
+    expect(mindOf(rested, 'pip').last?.verb).toBe('rest-in');
+    expect(rested.entities['doll-2']).not.toHaveProperty('carriedBy');
+    expect(Math.abs(at(rested, 'doll-2') - 1100)).toBeLessThan(14);
+  });
+
+  it('leaves what another carries, the player holds, or lies too far', () => {
+    const world = toBed(
+      room(
+        { id: 'tom', type: 'kith', x: 500 },
+        { id: 'doll', type: 'doll', x: 1010, carriedBy: 'tom' },
+        { id: 'doll-2', type: 'doll', x: 1010, heldByPlayer: true },
+        { id: 'doll-3', type: 'doll', x: 940 },
+      ),
+    );
+    const setOut = live(world, 1000);
+    expect(setOut.entities.doll?.carriedBy).toBe('tom');
+    expect(setOut.entities['doll-2']?.carriedBy).toBeUndefined();
+    expect(setOut.entities['doll-3']?.carriedBy).toBeUndefined();
+  });
+
+  it('puts it down where the mind dies', () => {
+    const world = toBed(room({ id: 'doll', type: 'doll', x: 1010 }));
+    const setOut = live(world, 1000);
+    expect(setOut.entities.doll?.carriedBy).toBe('pip');
+    const pip = setOut.entities.pip!;
+    const dying = {
+      ...setOut,
+      entities: {
+        ...setOut.entities,
+        pip: {
+          ...pip,
+          state: {
+            ...(pip.state as Mind),
+            health: 0.001,
+            needs: needs({ hunger: 1 }),
+          },
+        },
+      },
+    };
+    const dead = live(dying, 60_000);
+    expect(mindOf(dead, 'pip').alive).toBe(false);
+    expect(dead.entities.doll).not.toHaveProperty('carriedBy');
+    expect(at(dead, 'doll')).toBe(at(dead));
+  });
+
+  it('must bring known types from a sound distance', () => {
+    const create = () =>
+      createRegistry({
+        types: [
+          kith,
+          thing('bed', 'structure', [
+            { ...rest, brings: { types: ['teddy'], within: -5 } },
+          ]),
+        ],
+        needs: ['hunger', 'bored', 'lonely', 'fear', 'tired'],
+        meanings: [],
+        verbs: ['rest-in'],
+      });
+    expect(create).toThrow('type "bed" rest-in brings unknown type "teddy"');
+    expect(create).toThrow(
+      'type "bed" rest-in brings from a negative distance',
+    );
   });
 });

@@ -132,7 +132,7 @@ describe('awaySummary', () => {
         "lines": [
           "A storm passed through.",
           "A storm raised the bridge.",
-          "Pip got honey, was stung by bees and was pricked by the cactus.",
+          "Pip got honey, was stung by bees, was pricked by the cactus, fell into the river 2 times and stopped itself at the river's edge.",
         ],
       }
     `);

@@ -16,6 +16,7 @@ import {
   test,
   type Interaction,
 } from './interact.js';
+import { motionShape } from './motion.js';
 import { createRegistry, type Registry } from './registry.js';
 import { nextFloat } from './rng.js';
 import { step } from './step.js';
@@ -312,6 +313,69 @@ describe('effects', () => {
     expect(stateOf(world, 'pip').biases).toEqual([
       { verb: 'use', until: 1500, strength: 0.5 },
     ]);
+  });
+
+  it('bias may name one of a mind’s activities', () => {
+    const { world } = useWith([
+      { kind: 'bias', verb: 'sleep', ms: 500, strength: 2 },
+    ]);
+    expect(stateOf(world, 'pip').biases).toEqual([
+      { verb: 'sleep', until: 1500, strength: 2 },
+    ]);
+  });
+
+  it('kick rolls the target either way at a power drawn from behaviour', () => {
+    const ball: EntityType = {
+      ...lamp,
+      id: 'ball',
+      category: 'toy',
+      state: z.object(motionShape),
+      affordances: [
+        {
+          verb: 'use',
+          actors: ['kith'],
+          approach: 'touch',
+          outcomes: [
+            { effects: [{ kind: 'kick', power: [10, 20] }], valence: 0 },
+          ],
+        },
+      ],
+    };
+    const registry = createRegistry({
+      types: [kith, ball],
+      needs: [],
+      meanings: [],
+      verbs: ['use'],
+    });
+    const kicked = (seed: number) => {
+      const base = createWorld(seed);
+      const world = {
+        ...base,
+        entities: Object.fromEntries(
+          [
+            { id: 'pip', type: 'kith', x: 100 },
+            { id: 'ball', type: 'ball', x: 110, carriedBy: 'pip' },
+          ].map((init) => [init.id, createEntity(registry, init)]),
+        ),
+      };
+      const result = interact(world, registry, {
+        actor: pip,
+        target: 'ball',
+        verb: 'use',
+      });
+      if (!result.ok) throw new Error(result.reason);
+      const dir = nextFloat(base.rng.behaviour);
+      const power = nextFloat(dir.state);
+      expect(result.world.rng.behaviour).toEqual(power.state);
+      expect(result.world.entities.ball).not.toHaveProperty('carriedBy');
+      const { vx, h, vh } = stateOf(result.world, 'ball');
+      expect({ h, vh }).toEqual({ h: 0, vh: 0 });
+      expect(vx).toBe((dir.value < 0.5 ? -1 : 1) * (10 + power.value * 10));
+      return vx as number;
+    };
+    const kicks = [1, 2, 3, 4, 5, 6, 7, 8].map(kicked);
+    expect(kicks.some((vx) => vx < 0) && kicks.some((vx) => vx > 0)).toBe(true);
+    expect(kicked(3)).toBe(kicks[2]);
   });
 
   it('custom calls a registered function', () => {

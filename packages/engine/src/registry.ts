@@ -4,6 +4,7 @@ import {
   type CustomEffect,
   type KnownContent,
 } from './affordance.js';
+import { auraProblems } from './aura.js';
 import {
   formatIssues,
   type EntityType,
@@ -15,6 +16,7 @@ import {
 import { languageProblems } from './language.js';
 import { lifecycleProblems } from './lifecycle.js';
 import { mindProblems } from './mind.js';
+import { motionProblems } from './motion.js';
 import { plannerProblems } from './planner.js';
 import { socialProblems } from './social.js';
 
@@ -88,6 +90,16 @@ function typeProblems(type: EntityType, known: KnownContent): string[] {
       problems.push(
         `type "${type.id}" zone current has a negative or invalid speed or bank`,
       );
+    }
+  }
+  if (type.body.motion !== undefined) {
+    for (const problem of motionProblems(type.body.motion, state)) {
+      problems.push(`type "${type.id}" ${problem}`);
+    }
+  }
+  if (type.aura !== undefined) {
+    for (const problem of auraProblems(type.aura, state, known)) {
+      problems.push(`type "${type.id}" ${problem}`);
     }
   }
   if (lifecycle !== undefined) {

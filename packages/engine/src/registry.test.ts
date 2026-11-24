@@ -137,7 +137,9 @@ describe('createRegistry', () => {
               valence: 0,
               effects: [
                 { kind: 'bias', verb: 'fly', ms: 1, strength: 1 },
+                { kind: 'bias', verb: 'sleep', ms: 1, strength: 1 },
                 { kind: 'lesson', words: [], strength: {}, within: 1, ms: -1 },
+                { kind: 'kick', power: [5, 1] },
               ],
               otherwise: { valence: 0, effects: [] },
             },
@@ -173,9 +175,13 @@ describe('createRegistry', () => {
       'type "hive" poke reads unknown state field "shown"',
       'type "hive" use lesson has no words',
       'type "hive" use lesson lasts a negative or invalid -1 ms',
+      'type "hive" use kick has invalid power [5, 1]',
+      'type "hive" use reads unknown state field "vx"',
     ]) {
       expect(create).toThrow(problem);
     }
+    // A bias may name one of a mind's activities as well as a verb.
+    expect(create).not.toThrow('biases unknown verb "sleep"');
   });
 
   it('reports zone fall-in problems', () => {

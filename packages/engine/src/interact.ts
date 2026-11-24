@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type {
   ActorKind,
   AffordanceDef,
@@ -16,6 +17,7 @@ import {
 } from './entity.js';
 import type { GameEvent } from './event.js';
 import { lexiconOf, listens, teach } from './language.js';
+import { launch } from './motion.js';
 import type { Registry } from './registry.js';
 import { nextFloat } from './rng.js';
 import { weatherAt } from './weather.js';
@@ -115,12 +117,13 @@ function field(world: World, id: EntityId, name: string): unknown {
   return state[name];
 }
 
+/** `what` names the value in the error, and is only built for one. */
 function typed<T>(
   value: unknown,
   check: (value: unknown) => value is T,
-  what: string,
+  what: () => string,
 ): T {
-  if (!check(value)) throw new Error(`${what} is ${JSON.stringify(value)}`);
+  if (!check(value)) throw new Error(`${what()} is ${JSON.stringify(value)}`);
   return value;
 }
 
@@ -140,7 +143,11 @@ export function evaluate(world: World, ctx: EffectContext, expr: Expr): number {
   }
   if ('state' in expr) {
     const id = resolve(world, ctx, expr.of);
-    return typed(field(world, id, expr.state), isNumber, `${id}.${expr.state}`);
+    return typed(
+      field(world, id, expr.state),
+      isNumber,
+      () => `${id}.${expr.state}`,
+    );
   }
   if ('sum' in expr) {
     return expr.sum.reduce<number>(
@@ -174,7 +181,7 @@ export function test(
     return typed(
       field(world, id, predicate.is),
       isBoolean,
-      `${id}.${predicate.is}`,
+      () => `${id}.${predicate.is}`,
     );
   }
   if ('oneOf' in predicate) {
@@ -182,7 +189,7 @@ export function test(
     const value = typed(
       field(world, id, predicate.state),
       isString,
-      `${id}.${predicate.state}`,
+      () => `${id}.${predicate.state}`,
     );
     return predicate.oneOf.includes(value);
   }
@@ -201,9 +208,10 @@ export function test(
 }
 
 /**
- * Replaces one state field of an entity, then checks the whole state against
- * its type so an effect can never leave an entity invalid. A value that does
- * not change leaves the world as it is.
+ * Replaces one state field of an entity, checking it against its type so an
+ * effect can never leave an entity invalid. Every other field is valid
+ * already, so only the one that changed is checked when the type's state is
+ * an object. A value that does not change leaves the world as it is.
  */
 function setField(
   world: World,
@@ -216,17 +224,26 @@ function setField(
   const current = field(world, id, name);
   const value = update(current);
   if (Object.is(value, current)) return world;
-  const state = { ...stateOf(entity), [name]: value };
-  const parsed = registry.types.get(entity.type)?.state.safeParse(state);
-  if (parsed === undefined) {
+  const schema = registry.types.get(entity.type)?.state;
+  if (schema === undefined) {
     throw new Error(`Unknown entity type "${entity.type}" for entity ${id}`);
   }
+  const fieldSchema =
+    schema instanceof z.ZodObject ? schema.shape[name] : undefined;
+  const parsed =
+    fieldSchema === undefined
+      ? schema.safeParse({ ...stateOf(entity), [name]: value })
+      : fieldSchema.safeParse(value);
   if (!parsed.success) {
     throw new Error(
       `Effect left ${entity.type} ${id} invalid: ${parsed.error.message}`,
     );
   }
-  return withEntity(world, { ...entity, state: parsed.data });
+  const state =
+    fieldSchema === undefined
+      ? parsed.data
+      : { ...stateOf(entity), [name]: parsed.data };
+  return withEntity(world, { ...entity, state });
 }
 
 export function freeId(world: World, type: string): EntityId {
@@ -258,7 +275,7 @@ function actorEffect(
       });
     case 'health':
       return set('health', (health) =>
-        clamp(typed(health, isNumber, `${id}.health`) + effect.delta),
+        clamp(typed(health, isNumber, () => `${id}.health`) + effect.delta),
       );
     case 'flee':
       return set('fleeing', () => ({
@@ -283,7 +300,10 @@ function actorEffect(
       }));
     case 'sick':
       return set('sickUntil', (until) =>
-        Math.max(typed(until, isNumber, `${id}.sickUntil`), now + effect.ms),
+        Math.max(
+          typed(until, isNumber, () => `${id}.sickUntil`),
+          now + effect.ms,
+        ),
       );
     case 'bias':
       return set('biases', (biases) => [
@@ -328,7 +348,7 @@ function applyEffect(
       const [min, max] = effect.range ?? [-Infinity, Infinity];
       return setField(world, registry, id, effect.field, (current) =>
         clamp(
-          typed(current, isNumber, `${id}.${effect.field}`) + effect.by,
+          typed(current, isNumber, () => `${id}.${effect.field}`) + effect.by,
           min,
           max,
         ),
@@ -382,6 +402,19 @@ function applyEffect(
     }
     case 'lesson':
       return lesson(world, registry, ctx, effect, events);
+    case 'kick': {
+      let { behaviour } = world.rng;
+      const draw = () => {
+        const next = nextFloat(behaviour);
+        behaviour = next.state;
+        return next.value;
+      };
+      const dir = draw() < 0.5 ? -1 : 1;
+      const [min, max] = effect.power;
+      const power = min + draw() * (max - min);
+      const kicked = { ...world, rng: { ...world.rng, behaviour } };
+      return launch(kicked, registry, ctx.target, dir * power, 0);
+    }
     case 'custom': {
       const fn = registry.customEffects.get(effect.fn);
       if (fn === undefined) {
@@ -408,7 +441,11 @@ function lesson(
   const { words } = effect;
   const learner = actorId(ctx) ?? world.selectedKith;
   const lexicon = learner === null ? {} : lexiconOf(world, registry, learner);
-  const shown = typed(field(world, ctx.target, 'shown'), isNumber, 'shown');
+  const shown = typed(
+    field(world, ctx.target, 'shown'),
+    isNumber,
+    () => 'shown',
+  );
   const at = (k: number) => (shown + k) % words.length;
   const strength = (k: number) => {
     const { word, meaning } = words[at(k)]!;
@@ -462,11 +499,42 @@ function applyEffects(
   );
 }
 
-function actorKind(world: World, registry: Registry, ctx: EffectContext) {
+export function actorKind(
+  world: World,
+  registry: Registry,
+  ctx: EffectContext,
+): ActorKind | undefined {
   if (ctx.actor.kind === 'player') return 'player';
   const actor = world.entities[ctx.actor.id];
   const type = actor && registry.types.get(actor.type);
   return type && ACTOR_KINDS[type.category];
+}
+
+/**
+ * Why an actor of `kind` cannot do `affordance` to its `entity` now, or
+ * `undefined` when it can.
+ */
+export function refusalOf(
+  world: World,
+  interaction: Interaction,
+  entity: Entity,
+  affordance: AffordanceDef,
+  kind: ActorKind | undefined,
+): string | undefined {
+  const { verb } = interaction;
+  if (kind === undefined || !affordance.actors.includes(kind)) {
+    return `${kind ?? 'that actor'} cannot ${verb} ${entity.type}`;
+  }
+  if ((entity.cooldowns?.[verb] ?? -Infinity) > world.clock.simTime) {
+    return `${entity.type} is cooling down from ${verb}`;
+  }
+  if (
+    affordance.available !== undefined &&
+    !test(world, interaction, affordance.available)
+  ) {
+    return `${entity.type} cannot be used for ${verb} now`;
+  }
+  return undefined;
 }
 
 /** Finds the affordance an interaction would use, or why it cannot happen now. */
@@ -486,19 +554,8 @@ export function checkInteraction(
     return refuse(`${entity.type} does not afford ${verb}`);
   }
   const kind = actorKind(world, registry, interaction);
-  if (kind === undefined || !affordance.actors.includes(kind)) {
-    return refuse(`${kind ?? 'that actor'} cannot ${verb} ${entity.type}`);
-  }
-  if ((entity.cooldowns?.[verb] ?? -Infinity) > world.clock.simTime) {
-    return refuse(`${entity.type} is cooling down from ${verb}`);
-  }
-  if (
-    affordance.available !== undefined &&
-    !test(world, interaction, affordance.available)
-  ) {
-    return refuse(`${entity.type} cannot be used for ${verb} now`);
-  }
-  return { ok: true, affordance };
+  const refusal = refusalOf(world, interaction, entity, affordance, kind);
+  return refusal === undefined ? { ok: true, affordance } : refuse(refusal);
 }
 
 /**

@@ -1,4 +1,5 @@
 export * from './affordance.js';
+export * from './aura.js';
 export * from './brain.js';
 export * from './clock.js';
 export type * from './command.js';
@@ -8,6 +9,7 @@ export * from './interact.js';
 export * from './language.js';
 export * from './lifecycle.js';
 export * from './mind.js';
+export * from './motion.js';
 export * from './planner.js';
 export * from './registry.js';
 export * from './relationship.js';
