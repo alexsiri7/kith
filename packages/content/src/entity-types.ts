@@ -3,12 +3,16 @@ import {
   GARDEN_TIME_SCALE,
   languageShape,
   mindShape,
+  motionShape,
   plannerShape,
   socialShape,
   type AffordanceDef,
+  type Effect,
   type EntityType,
   type Expr,
   type LifecycleDef,
+  type MotionDef,
+  type Predicate,
 } from '@kith/engine';
 import { z } from 'zod';
 import { BOARD_WORDS } from './meanings.js';
@@ -64,7 +68,7 @@ function item(
   meaning: string,
   body: EntityType['body'],
   salience: number,
-  own: Pick<EntityType, 'state' | 'affordances'> = {
+  own: Pick<EntityType, 'state' | 'affordances' | 'aura'> = {
     state: category === 'food' ? foodState : toyState,
     affordances: [],
   },
@@ -82,6 +86,116 @@ function item(
     ...(food ? { lifecycle: rots } : {}),
   };
 }
+
+/** Eating relieves `hunger` and uses the food up as `used` says. */
+const eat = (
+  hunger: number,
+  available: Predicate,
+  used: Effect,
+): AffordanceDef => ({
+  verb: 'eat',
+  actors: ['kith'],
+  approach: 'touch',
+  available,
+  outcomes: [
+    {
+      effects: [
+        used,
+        { kind: 'need', need: 'hunger', delta: -hunger },
+        { kind: 'emit', event: 'ate' },
+      ],
+      valence: 0.4,
+    },
+  ],
+});
+
+const fresh: Predicate = { not: { is: 'rotten' } };
+
+/** Seed cake, berries and honey, with the prototype's FOOD values. */
+const eatWhole = (hunger: number) => ({
+  state: foodState,
+  affordances: [eat(hunger, fresh, { kind: 'remove' })],
+});
+
+/** The prototype's ball, its numbers turned from real into game time. */
+const BALL_MOTION: MotionDef = {
+  gravity: 700 / REAL ** 2,
+  keep: { air: 0.85 ** (1 / REAL), ground: 0.35 ** (1 / REAL) },
+  bounce: { ground: 0.45, bound: 0.6 },
+  settle: { rolling: 4 / REAL, bouncing: 40 / REAL },
+  kick: { lift: 120 / REAL, perPower: 0.6 },
+  bounds: [20, 2380],
+  splashBelow: 2,
+};
+
+/** Playing with a toy relieves boredom by `perHour` while it lasts. */
+const play = (perHour: number, effects: Effect[] = []): AffordanceDef => ({
+  verb: 'play',
+  actors: ['kith'],
+  approach: 'touch',
+  duration: [20_000 * REAL, 40_000 * REAL],
+  continuous: [{ kind: 'need', need: 'bored', delta: -perHour / 3600 }],
+  outcomes: [{ effects, valence: 0 }],
+});
+
+// A Kith at play kicks the ball along the ground when it is done.
+const playBall: AffordanceDef = {
+  ...play(1.2, [{ kind: 'kick', power: [60 / REAL, 130 / REAL] }]),
+  approach: 'follow',
+};
+
+const hugDoll: AffordanceDef = {
+  verb: 'hug',
+  actors: ['kith'],
+  approach: 'touch',
+  duration: [30_000 * REAL, 30_000 * REAL],
+  continuous: [
+    { kind: 'need', need: 'lonely', delta: -0.35 / 3600 },
+    { kind: 'need', need: 'fear', delta: -0.4 / 3600 },
+  ],
+  outcomes: [{ effects: [], valence: 0 }],
+};
+
+const sound: Predicate = { not: { is: 'damaged' } };
+
+// A tired Kith that rests in a shelter goes to sleep there, with its doll.
+const restInShelter: AffordanceDef = {
+  verb: 'rest-in',
+  actors: ['kith'],
+  approach: 'inside',
+  available: sound,
+  duration: [15_000 * REAL, 30_000 * REAL],
+  brings: { types: ['doll'], within: 50 },
+  outcomes: [
+    {
+      effects: [{ kind: 'bias', verb: 'sleep', ms: 5_000 * REAL, strength: 2 }],
+      valence: 0,
+    },
+  ],
+};
+
+const notPlaying: Predicate = {
+  not: { gt: [{ state: 'playingUntil' }, 'now'] },
+};
+
+const playMusic: AffordanceDef = {
+  verb: 'use',
+  actors: ['player', 'kith'],
+  approach: 'touch',
+  available: notPlaying,
+  outcomes: [
+    {
+      effects: [
+        {
+          kind: 'setState',
+          field: 'playingUntil',
+          value: { sum: ['now', 30_000 * REAL] },
+        },
+      ],
+      valence: 0,
+    },
+  ],
+};
 
 const spinTop: AffordanceDef = {
   verb: 'spin',
@@ -322,15 +436,54 @@ export const ENTITY_TYPES: readonly EntityType[] = [
     planner: TOCK_PLANNER,
     sprite: 'tock',
   },
-  item('toy', 'ball', 'ball', { w: 16, h: 16, ...handheld }, 0.7),
-  item('toy', 'doll', 'doll', { w: 18, h: 24, ...handheld }, 0.5),
+  item(
+    'toy',
+    'ball',
+    'ball',
+    { w: 16, h: 16, ...handheld, motion: BALL_MOTION },
+    0.7,
+    { state: z.object(motionShape), affordances: [playBall] },
+  ),
+  item('toy', 'doll', 'doll', { w: 18, h: 24, ...handheld }, 0.5, {
+    state: toyState,
+    affordances: [hugDoll],
+    // Halves loneliness growth beside it while the player is away.
+    aura: { within: 60, drift: { lonely: 0.5 } },
+  }),
   item('toy', 'top', 'toy', { w: 18, h: 18, ...handheld }, 0.5, {
     state: z.object({ spinUntil: z.number().default(0) }),
-    affordances: [spinTop],
+    affordances: [spinTop, play(0.8)],
+    // Beside it while it spins, boredom falls a further 1 an hour: 1.8 at play.
+    aura: {
+      within: 30,
+      when: { gt: [{ state: 'spinUntil' }, 'now'] },
+      relief: { bored: -1 },
+    },
   }),
-  item('food', 'cake', 'food', { w: 18, h: 14, ...handheld }, 0.6),
-  item('food', 'berry', 'food', { w: 10, h: 10, ...handheld }, 0.5),
-  item('food', 'honey', 'honey', { w: 14, h: 14, ...handheld }, 0.6),
+  item(
+    'food',
+    'cake',
+    'food',
+    { w: 18, h: 14, ...handheld },
+    0.6,
+    eatWhole(0.45),
+  ),
+  item(
+    'food',
+    'berry',
+    'food',
+    { w: 10, h: 10, ...handheld },
+    0.5,
+    eatWhole(0.25),
+  ),
+  item(
+    'food',
+    'honey',
+    'honey',
+    { w: 14, h: 14, ...handheld },
+    0.6,
+    eatWhole(0.3),
+  ),
   item('food', 'mushroom-brown', 'mushroom', { w: 12, h: 12 }, 0.4),
   item('food', 'mushroom-red', 'mushroom', { w: 12, h: 12 }, 0.5, {
     state: foodState,
@@ -445,6 +598,23 @@ export const ENTITY_TYPES: readonly EntityType[] = [
     sprite: 'food-machine',
   },
   {
+    id: 'music-box',
+    category: 'gadget',
+    meaning: 'music',
+    state: z.object({ playingUntil: z.number().default(0) }),
+    body: { w: 30, h: 30, draggable: true },
+    perception: { salience: 0.6 },
+    affordances: [playMusic],
+    // Awake Kith in earshot grow less bored while it plays, and dance:
+    // `aurasReaching` names them.
+    aura: {
+      within: 380,
+      when: { not: notPlaying },
+      relief: { bored: -0.6 },
+    },
+    sprite: 'music-box',
+  },
+  {
     // One slot of the carrot row.
     id: 'carrot',
     category: 'food',
@@ -452,7 +622,13 @@ export const ENTITY_TYPES: readonly EntityType[] = [
     state: z.object({ growth: z.number().min(0).max(1).default(0.2) }),
     body: { w: 14, h: 20 },
     perception: { salience: 0.5 },
-    affordances: [],
+    affordances: [
+      eat(
+        0.35,
+        { gt: [{ state: 'growth' }, 0.99] },
+        { kind: 'setState', field: 'growth', value: 0 },
+      ),
+    ],
     lifecycle: [
       {
         when: { gt: [{ weather: 'temp' }, 4] },
@@ -471,7 +647,13 @@ export const ENTITY_TYPES: readonly EntityType[] = [
     state: z.object({ berries: z.int().min(0).max(4).default(0) }),
     body: { w: 40, h: 30 },
     perception: { salience: 0.6 },
-    affordances: [],
+    affordances: [
+      eat(
+        0.25,
+        { gt: [{ state: 'berries' }, 0] },
+        { kind: 'incState', field: 'berries', by: -1, range: [0, 4] },
+      ),
+    ],
     lifecycle: [
       {
         everyMs: 3 * HOUR_MS,
@@ -491,7 +673,9 @@ export const ENTITY_TYPES: readonly EntityType[] = [
     }),
     body: { w: 60, h: 50 },
     perception: { salience: 0.7 },
-    affordances: [],
+    affordances: [restInShelter],
+    // Fear eases twice as fast within a sound shelter.
+    aura: { within: 55, when: sound, drift: { fear: 2 } },
     // Storms wear it down, and it mends itself slowly, as in the prototype.
     lifecycle: [
       {

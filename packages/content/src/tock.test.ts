@@ -2,70 +2,16 @@ import {
   CATCH_UP_STEP_MS,
   catchUp,
   createEntity,
-  createRegistry,
   createWorld,
   GAME_DAY_MS,
   step,
-  type AffordanceDef,
-  type Effect,
   type GameEvent,
-  type Predicate,
   type World,
 } from '@kith/engine';
 import { describe, expect, it } from 'vitest';
-import { DOCK_X, ENTITY_TYPES, NEEDS, TREE_X } from './entity-types.js';
-import { MEANINGS } from './meanings.js';
+import { DOCK_X, TREE_X } from './entity-types.js';
+import { registry } from './registry.js';
 import { TOCK_PLANNER } from './tunables.js';
-import { VERBS } from './verbs.js';
-
-// Nothing in the garden is edible until #14, so food is made edible here with
-// the prototype's FOOD values.
-const eat = (
-  hunger: number,
-  available: Predicate,
-  used: Effect,
-): AffordanceDef => ({
-  verb: 'eat',
-  actors: ['kith'],
-  approach: 'touch',
-  available,
-  outcomes: [
-    {
-      effects: [
-        used,
-        { kind: 'need', need: 'hunger', delta: -hunger },
-        { kind: 'emit', event: 'ate' },
-      ],
-      valence: 0.4,
-    },
-  ],
-});
-
-const EDIBLE: Readonly<Record<string, AffordanceDef>> = {
-  cake: eat(0.45, { not: { is: 'rotten' } }, { kind: 'remove' }),
-  'berry-bush': eat(
-    0.25,
-    { gt: [{ state: 'berries' }, 0] },
-    { kind: 'incState', field: 'berries', by: -1, range: [0, 4] },
-  ),
-  carrot: eat(
-    0.35,
-    { gt: [{ state: 'growth' }, 0.99] },
-    { kind: 'setState', field: 'growth', value: 0 },
-  ),
-};
-
-const registry = createRegistry({
-  types: ENTITY_TYPES.map((type) => {
-    const edible = EDIBLE[type.id];
-    return edible === undefined
-      ? type
-      : { ...type, affordances: [...type.affordances, edible] };
-  }),
-  needs: NEEDS,
-  meanings: MEANINGS,
-  verbs: VERBS,
-});
 
 /** The prototype's garden, with `kith` adult Kith and `coins` in the wallet. */
 function garden(seed: number, kith: number, coins: number): World {

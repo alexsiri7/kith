@@ -14,9 +14,9 @@ import { MEANINGS } from './meanings.js';
 import { KITH_MIND } from './tunables.js';
 import { VERBS } from './verbs.js';
 
-// Nothing in the garden is edible until #14, and dead Kith cost nothing, so
-// the budget is measured on Kith that never go hungry. Nor does the garden
-// have a food machine: until Kith can eat, its cakes only pile up.
+// Dead Kith cost nothing, so the budget is measured on Kith that never go
+// hungry. Nor does the garden have a food machine: Kith that are never hungry
+// leave its cakes to pile up.
 const fed: EntityType['mind'] = {
   ...KITH_MIND,
   needs: { ...KITH_MIND.needs, hunger: { awake: 0, asleep: 0 } },

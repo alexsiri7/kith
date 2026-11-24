@@ -22,8 +22,8 @@ export const KITH_MIND: MindDef = {
       asleep: 0.03,
       genome: { trait: 'hardiness', base: 1.2, per: -0.4 },
     },
-    // Until Kith can rest in shelters (#14), exposure to the weather waits,
-    // and cold eases to 0.
+    // Exposure to the weather waits on engine parity (#16); until then cold
+    // eases to 0.
     cold: { awake: 0, asleep: 0, ease: 0.6 },
     tired: { awake: 0.05, asleep: -0.14 },
     bored: { awake: 0.1, asleep: 0 },
@@ -346,11 +346,7 @@ export const KITH_SOCIAL: SocialDef = {
   },
 };
 
-/**
- * How Tock looks after the Kith: the prototype's robot rules, in its order.
- * The lead's `eat` and the guide's `rest-in` biases take effect once food and
- * shelters afford those verbs (#14).
- */
+/** How Tock looks after the Kith: the prototype's robot rules, in its order. */
 export const TOCK_PLANNER: PlannerDef = {
   looksAfter: 'kith',
   movement: {
