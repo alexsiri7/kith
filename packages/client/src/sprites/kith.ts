@@ -1,3 +1,4 @@
+import type { KITH_STAGES } from '@kith/content';
 import {
   aurasReaching,
   freeToAct,
@@ -10,13 +11,17 @@ import { disc, FULL_TURN, idHash, oval, type Paint } from '../paint.js';
 import { GROUND } from '../view.js';
 import { now, type Place, type Scene, type Sprite } from './sprite.js';
 
-type Kith = Mind &
+type Kith = Omit<Mind, 'stage'> &
   Language &
-  Pick<Social, 'hatchAt'> & { readonly name: string };
+  Pick<Social, 'hatchAt'> & {
+    readonly stage: (typeof KITH_STAGES)[number];
+    readonly name: string;
+  };
 
 const kithOf = (entity: Entity) => entity.state as Kith;
 
-const STAGE_SCALE: Readonly<Record<string, number>> = {
+const STAGE_SCALE: Readonly<Record<Kith['stage'], number>> = {
+  egg: 1,
   baby: 0.55,
   child: 0.75,
   adult: 1,
@@ -24,8 +29,7 @@ const STAGE_SCALE: Readonly<Record<string, number>> = {
   dead: 0.95,
 };
 
-export const kithScale = (entity: Entity) =>
-  STAGE_SCALE[kithOf(entity).stage] ?? 1;
+export const kithScale = (entity: Entity) => STAGE_SCALE[kithOf(entity).stage];
 
 /**
  * The engine keeps no colour for a Kith, so each takes a hue of its own from
