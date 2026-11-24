@@ -6,6 +6,7 @@ import {
 } from './affordance.js';
 import { auraProblems } from './aura.js';
 import { critterProblems } from './critter.js';
+import { economyProblems, type EconomyDef } from './economy.js';
 import {
   formatIssues,
   type EntityType,
@@ -19,6 +20,7 @@ import { lifecycleProblems } from './lifecycle.js';
 import { mindProblems } from './mind.js';
 import { motionProblems } from './motion.js';
 import { plannerProblems } from './planner.js';
+import { shopProblems } from './shop.js';
 import { socialProblems } from './social.js';
 
 export interface ContentDefinitions {
@@ -27,6 +29,8 @@ export interface ContentDefinitions {
   readonly meanings: readonly MeaningId[];
   readonly verbs: readonly VerbId[];
   readonly customEffects?: Readonly<Record<string, CustomEffect>>;
+  /** What the player earns; without it, nothing. */
+  readonly economy?: EconomyDef;
 }
 
 export interface Registry {
@@ -34,6 +38,7 @@ export interface Registry {
   readonly meanings: ReadonlySet<MeaningId>;
   readonly verbs: ReadonlySet<VerbId>;
   readonly customEffects: ReadonlyMap<string, CustomEffect>;
+  readonly economy?: EconomyDef;
 }
 
 function uniqueSet<T>(
@@ -142,6 +147,9 @@ function typeProblems(type: EntityType, known: KnownContent): string[] {
       problems.push(`type "${type.id}" ${problem}`);
     }
   }
+  for (const problem of shopProblems(type, state, known)) {
+    problems.push(`type "${type.id}" ${problem}`);
+  }
   return problems;
 }
 
@@ -156,6 +164,11 @@ export function createRegistry(defs: ContentDefinitions): Registry {
     'type id',
     problems,
   );
+  uniqueSet(
+    defs.types.flatMap((type) => type.shop ?? []).map((item) => item.sku),
+    'shop sku',
+    problems,
+  );
   const customEffects = new Map(Object.entries(defs.customEffects ?? {}));
   const known: KnownContent = {
     types,
@@ -167,6 +180,9 @@ export function createRegistry(defs: ContentDefinitions): Registry {
   for (const type of defs.types) {
     problems.push(...typeProblems(type, known));
   }
+  if (defs.economy !== undefined) {
+    problems.push(...economyProblems(defs.economy));
+  }
   if (problems.length > 0) {
     throw new Error(
       `Invalid content:\n${problems.map((p) => `- ${p}`).join('\n')}`,
@@ -177,5 +193,6 @@ export function createRegistry(defs: ContentDefinitions): Registry {
     meanings,
     verbs,
     customEffects,
+    ...(defs.economy === undefined ? {} : { economy: defs.economy }),
   };
 }

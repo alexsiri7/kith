@@ -1,13 +1,15 @@
 import { feedback, intend, think, wish } from './brain.js';
 import type { Command } from './command.js';
 import { moveCritters } from './critter.js';
+import { earn } from './economy.js';
 import type { GameEvent } from './event.js';
 import { interact } from './interact.js';
 import { hear, languageStep, notice } from './language.js';
 import { runLifecycles } from './lifecycle.js';
-import { kick, moveBodies } from './motion.js';
+import { kick, moveBodies, playerKicked } from './motion.js';
 import { planStep } from './planner.js';
 import type { Registry } from './registry.js';
+import { buy } from './shop.js';
 import { befriend, grieve, socialStep } from './social.js';
 import type { EntityId, World } from './world.js';
 import { zoneCurrents } from './zone.js';
@@ -36,20 +38,22 @@ export interface StepResult {
 export const CATCH_UP_STEP_MS = 360_000;
 
 /**
- * Advances the world by `dtMs` game milliseconds, applying `commands` in
- * order, then runs every lifecycle, moves every kicked body, runs every zone
- * current and moves every critter, then lets every entity whose type
- * declares a planner look after the others, every one whose type declares a
- * mind think, every one whose type declares language remember, forget and
- * chatter, and every one whose type declares social life hatch, keep
- * company, warn, lay eggs and grieve. Pure: returns a new world and never mutates its input.
+ * Advances the world by `dtMs` game milliseconds, pays the player for
+ * watching, applies `commands` in order, then runs every lifecycle, moves
+ * every kicked body, runs every zone current and moves every critter, then
+ * lets every entity whose type declares a planner look after the others,
+ * every one whose type declares a mind think, every one whose type declares
+ * language remember, forget and chatter, and every one whose type declares
+ * social life hatch, keep company, warn, lay eggs and grieve. Pure: returns a
+ * new world and never mutates its input.
  *
  * `use` is the player's interaction through the target's affordances and
  * does nothing when refused. `tickle`, `scold`, `say` and `point` reach the
  * selected Kith; `cortexIntent` and `setWants` bias a Kith's choices;
  * `rename` names a Kith or an egg; `kick` kicks any entity whose type declares
- * motion, at `power` px per game second. Other commands that act on entities
- * have no effect yet.
+ * motion, at `power` px per game second, marking it as the player's kick;
+ * `buy` buys from the shop at `x` and does nothing when refused. Other
+ * commands that act on entities have no effect yet.
  */
 export function step(
   world: World,
@@ -64,6 +68,7 @@ export function step(
     ...world,
     clock: { ...world.clock, simTime: world.clock.simTime + dtMs },
   };
+  next = earn(next, ctx.registry.economy, ctx.presence, dtMs);
   const events: GameEvent[] = [];
   for (const command of commands) {
     if (command.type === 'select') {
@@ -102,6 +107,10 @@ export function step(
     } else if (command.type === 'kick') {
       const { target, dir, power } = command;
       next = kick(next, ctx.registry, target, dir, power);
+      next = playerKicked(next, ctx.registry, target);
+    } else if (command.type === 'buy') {
+      const result = buy(next, ctx.registry, command.sku, command.x);
+      if (result.ok) next = result.world;
     }
   }
   const lived = runLifecycles(next, ctx.registry, world.clock.simTime);

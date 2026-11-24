@@ -30,6 +30,8 @@ export interface LanguageDef {
     readonly speakable: number;
     /** Paid to the player each time a word becomes speakable. */
     readonly speakableCoins: number;
+    /** Paid to the player for each memory-book moment learning makes. */
+    readonly momentCoins?: number;
   };
   /** Rates are per game hour. */
   readonly memory: {
@@ -389,7 +391,10 @@ export function teach(
       moments.push(`${kith.name} began to learn your name.`);
     }
   }
-  world = moments.reduce((w, text) => addMoment(w, id, text), world);
+  world = moments.reduce(
+    (w, text) => addCoins(addMoment(w, id, text), teaching.momentCoins ?? 0),
+    world,
+  );
   if (was < teaching.speakable && is >= teaching.speakable) {
     events.push({ type: 'learnedWord', actor: id, word });
     world = addCoins(world, teaching.speakableCoins);

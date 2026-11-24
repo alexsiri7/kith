@@ -5,6 +5,7 @@ import {
   kick,
   moveBodies,
   motionShape,
+  playerKicked,
   type Motion,
   type MotionDef,
 } from './motion.js';
@@ -56,8 +57,19 @@ const river: EntityType = {
   sprite: 'river',
 };
 
+/** A ball that remembers the player's kick for 5 s. */
+const marked: EntityType = {
+  ...ball,
+  id: 'marked',
+  state: z.object({ ...motionShape, kickedUntil: z.number().default(0) }),
+  body: {
+    ...ball.body,
+    motion: { ...motion, playerKick: { field: 'kickedUntil', ms: 5000 } },
+  },
+};
+
 const registry = createRegistry({
-  types: [ball, rock, river],
+  types: [ball, rock, river, marked],
   needs: [],
   meanings: [],
   verbs: [],
@@ -191,6 +203,28 @@ describe('the kick command', () => {
     expect(motionOf(kicked).vx).toBeLessThan(0);
     expect(motionOf(kicked).h).toBeGreaterThan(1);
   });
+
+  it('marks a player’s kick where the motion declares one', () => {
+    const world = garden(
+      { id: 'marked', type: 'marked', x: 500 },
+      { id: 'ball', type: 'ball', x: 300 },
+    );
+    const { world: kicked } = step(
+      world,
+      100,
+      [
+        { type: 'kick', target: 'marked', dir: 1, power: 30 },
+        { type: 'kick', target: 'ball', dir: 1, power: 30 },
+      ],
+      { registry, presence: { watching: false }, live: true },
+    );
+    expect(kicked.entities.marked!.state).toMatchObject({
+      kickedUntil: 5100,
+    });
+    expect(kicked.entities.ball!.state).not.toHaveProperty('kickedUntil');
+    expect(playerKicked(world, registry, 'ball')).toBe(world);
+    expect(playerKicked(world, registry, 'nothing')).toBe(world);
+  });
 });
 
 describe('motion definitions', () => {
@@ -210,6 +244,7 @@ describe('motion definitions', () => {
                 bounce: { ground: 0.5, bound: -0.1 },
                 splashBelow: -1,
                 bounds: [10, 0],
+                playerKick: { field: 'kickedUntil', ms: -1 },
               },
             },
           },
@@ -225,6 +260,8 @@ describe('motion definitions', () => {
       'type "ball" motion bounces outside [0, 1]',
       'type "ball" motion has a negative settle, kick or splash',
       'type "ball" motion has invalid bounds [10, 0]',
+      'type "ball" motion marks a player\'s kick in "kickedUntil", which is not a number state field',
+      'type "ball" motion marks a player\'s kick for invalid -1 ms',
     ]) {
       expect(create).toThrow(problem);
     }

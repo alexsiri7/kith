@@ -24,6 +24,11 @@ export interface MotionDef {
   readonly bounds: readonly [number, number];
   /** At or below this height over an impassable current it splashes down. */
   readonly splashBelow: number;
+  /**
+   * A player's kick sets this number state field to now + `ms`, so an
+   * affordance can tell play that follows one.
+   */
+  readonly playerKick?: { readonly field: string; readonly ms: number };
 }
 
 /**
@@ -74,6 +79,19 @@ export function motionProblems(
   }
   if (!(def.bounds[0] <= def.bounds[1])) {
     problems.push(`motion has invalid bounds [${def.bounds.join(', ')}]`);
+  }
+  const { playerKick } = def;
+  if (playerKick !== undefined) {
+    if (typeof defaults[playerKick.field] !== 'number') {
+      problems.push(
+        `motion marks a player's kick in "${playerKick.field}", which is not a number state field`,
+      );
+    }
+    if (!(playerKick.ms >= 0)) {
+      problems.push(
+        `motion marks a player's kick for invalid ${playerKick.ms} ms`,
+      );
+    }
   }
   return problems;
 }
@@ -129,6 +147,30 @@ export function kick(
   if (motion === undefined) return world;
   const { lift, perPower } = motion.kick;
   return launch(world, registry, id, dir * power, lift + perPower * power);
+}
+
+/** Marks a body as kicked by the player, when its motion declares `playerKick`. */
+export function playerKicked(
+  world: World,
+  registry: Registry,
+  id: EntityId,
+): World {
+  const entity = world.entities[id];
+  const type = entity && registry.types.get(entity.type);
+  const mark = type?.body.motion?.playerKick;
+  if (entity === undefined || type === undefined || mark === undefined) {
+    return world;
+  }
+  const parsed = type.state.safeParse({
+    ...(entity.state as object),
+    [mark.field]: world.clock.simTime + mark.ms,
+  });
+  if (!parsed.success) {
+    throw new Error(
+      `Kick left ${entity.type} ${id} invalid: ${parsed.error.message}`,
+    );
+  }
+  return withEntity(world, { ...entity, state: parsed.data });
 }
 
 const moving = ({ vx, h, vh }: Motion) => vx !== 0 || h > 0 || vh !== 0;
