@@ -14,7 +14,9 @@ import {
   type Expr,
   type LifecycleDef,
   type MotionDef,
+  type OutcomeDef,
   type Predicate,
+  type ShopItem,
 } from '@kith/engine';
 import { z } from 'zod';
 import { BOARD_WORDS } from './meanings.js';
@@ -22,6 +24,7 @@ import {
   KITH_LANGUAGE,
   KITH_MIND,
   KITH_SOCIAL,
+  SEED_CAKE_PRICE,
   TOCK_PLANNER,
 } from './tunables.js';
 
@@ -40,6 +43,30 @@ const handheld = { carryable: true, draggable: true } as const;
 const HOUR_MS = 3_600_000;
 /** The prototype counted these durations in real milliseconds. */
 const REAL = GARDEN_TIME_SCALE;
+
+/** The prototype's garden, 2400 px wide, where purchases land. */
+const GARDEN: readonly [number, number] = [0, 2400];
+
+/** Bought food is fresh. */
+const bornNow: Effect = { kind: 'setState', field: 'born', value: 'now' };
+
+/** A purchase placed where the player buys it, clear of hazards. */
+const placed = (
+  sku: string,
+  label: string,
+  note: string,
+  price: number,
+  placement: Omit<
+    Extract<ShopItem['placement'], { kind: 'place' }>,
+    'kind' | 'within'
+  > = {},
+): ShopItem => ({
+  sku,
+  label,
+  note,
+  price,
+  placement: { kind: 'place', within: GARDEN, ...placement },
+});
 
 const age: Expr = { sum: ['now', { product: [-1, { state: 'born' }] }] };
 
@@ -70,7 +97,7 @@ function item(
   meaning: string,
   body: EntityType['body'],
   salience: number,
-  own: Pick<EntityType, 'state' | 'affordances' | 'aura'> = {
+  own: Pick<EntityType, 'state' | 'affordances' | 'aura' | 'shop'> = {
     state: category === 'food' ? foodState : toyState,
     affordances: [],
   },
@@ -128,6 +155,9 @@ const BALL_MOTION: MotionDef = {
   kick: { lift: 120 / REAL, perPower: 0.6 },
   bounds: [20, 2380],
   splashBelow: 2,
+  // A Kith that plays after the player's kick is playing catch: 30 real
+  // seconds to reach the ball, as in the prototype, and up to 40 at play.
+  playerKick: { field: 'catchUntil', ms: 75_000 * REAL },
 };
 
 /** Playing with a toy relieves boredom by `perHour` while it lasts. */
@@ -140,10 +170,22 @@ const play = (perHour: number, effects: Effect[] = []): AffordanceDef => ({
   outcomes: [{ effects, valence: 0 }],
 });
 
+// A game of catch, once per player's kick, pays the player 2 coins.
+const caught: OutcomeDef = {
+  chance: { if: { gt: [{ state: 'catchUntil' }, 'now'] }, then: 1, else: 0 },
+  effects: [
+    { kind: 'setState', field: 'catchUntil', value: 0 },
+    { kind: 'coins', coins: 2 },
+  ],
+  valence: 0,
+};
+
 // A Kith at play kicks the ball along the ground when it is done.
+const kickBack = play(1.2, [{ kind: 'kick', power: [60 / REAL, 130 / REAL] }]);
 const playBall: AffordanceDef = {
-  ...play(1.2, [{ kind: 'kick', power: [60 / REAL, 130 / REAL] }]),
+  ...kickBack,
   approach: 'follow',
+  outcomes: [...kickBack.outcomes, caught],
 };
 
 const hugDoll: AffordanceDef = {
@@ -466,6 +508,25 @@ export const ENTITY_TYPES: readonly EntityType[] = [
     mind: KITH_MIND,
     language: KITH_LANGUAGE,
     social: KITH_SOCIAL,
+    shop: [
+      placed(
+        'egg',
+        'Adopt an egg',
+        'A new Kith for the garden. Six at most.',
+        200,
+        {
+          state: { stage: 'egg', hatchAt: 0 },
+          effects: [
+            {
+              kind: 'setState',
+              field: 'hatchAt',
+              value: { sum: ['now', 60_000 * REAL] },
+            },
+          ],
+          limit: { most: 6, counting: { is: 'alive' } },
+        },
+      ),
+    ],
     sprite: 'kith',
   },
   {
@@ -489,13 +550,24 @@ export const ENTITY_TYPES: readonly EntityType[] = [
     'ball',
     { w: 16, h: 16, ...handheld, motion: BALL_MOTION },
     0.7,
-    { state: z.object(motionShape), affordances: [playBall] },
+    {
+      state: z.object({ ...motionShape, catchUntil: z.number().default(0) }),
+      affordances: [playBall],
+    },
   ),
   item('toy', 'doll', 'doll', { w: 18, h: 24, ...handheld }, 0.5, {
     state: toyState,
     affordances: [hugDoll],
     // Halves loneliness growth beside it while the player is away.
     aura: { within: 60, drift: { lonely: 0.5 } },
+    shop: [
+      placed(
+        'doll',
+        'A doll',
+        'Something to hug. Eases loneliness while you’re away.',
+        40,
+      ),
+    ],
   }),
   item('toy', 'top', 'toy', { w: 18, h: 18, ...handheld }, 0.5, {
     state: z.object({ spinUntil: z.number().default(0) }),
@@ -506,23 +578,32 @@ export const ENTITY_TYPES: readonly EntityType[] = [
       when: { gt: [{ state: 'spinUntil' }, 'now'] },
       relief: { bored: -1 },
     },
+    shop: [
+      placed(
+        'top',
+        'A spinning top',
+        'Tap it to spin. Kith can spin it too.',
+        30,
+      ),
+    ],
   }),
-  item(
-    'food',
-    'cake',
-    'food',
-    { w: 18, h: 14, ...handheld },
-    0.6,
-    eatWhole(0.45),
-  ),
-  item(
-    'food',
-    'berry',
-    'food',
-    { w: 10, h: 10, ...handheld },
-    0.5,
-    eatWhole(0.25),
-  ),
+  item('food', 'cake', 'food', { w: 18, h: 14, ...handheld }, 0.6, {
+    ...eatWhole(0.45),
+    shop: [
+      placed('cake', 'Seed cake', 'Filling. Keeps 3 days.', SEED_CAKE_PRICE, {
+        effects: [bornNow],
+      }),
+    ],
+  }),
+  item('food', 'berry', 'food', { w: 10, h: 10, ...handheld }, 0.5, {
+    ...eatWhole(0.25),
+    shop: [
+      placed('berries', 'Two berries', 'A light snack each.', 12, {
+        offsets: [-10, 10],
+        effects: [bornNow],
+      }),
+    ],
+  }),
   item(
     'food',
     'honey',
@@ -698,6 +779,15 @@ export const ENTITY_TYPES: readonly EntityType[] = [
         ],
       },
     ],
+    shop: [
+      placed(
+        'carrots',
+        'Plant a carrot row',
+        'Three more carrots, where you’re looking.',
+        40,
+        { offsets: [-45, 0, 45] },
+      ),
+    ],
     sprite: 'carrot',
   },
   {
@@ -720,6 +810,14 @@ export const ENTITY_TYPES: readonly EntityType[] = [
         when: { gt: [{ weather: 'temp' }, 4] },
         effects: [{ kind: 'incState', field: 'berries', by: 1, range: [0, 4] }],
       },
+    ],
+    shop: [
+      placed(
+        'bush',
+        'Plant a berry bush',
+        'Planted where you’re looking. Regrows berries.',
+        60,
+      ),
     ],
     sprite: 'berry-bush',
   },
@@ -769,6 +867,26 @@ export const ENTITY_TYPES: readonly EntityType[] = [
           { kind: 'incState', field: 'integrity', by: 0.03, range: [0, 1] },
         ],
       },
+    ],
+    shop: [
+      {
+        sku: 'repair',
+        label: 'Shelter repair',
+        note: 'Patches storm damage on every shelter.',
+        price: 30,
+        placement: {
+          kind: 'improve',
+          effects: [
+            { kind: 'incState', field: 'integrity', by: 0.5, range: [0, 1] },
+          ],
+        },
+      },
+      placed(
+        'shelter',
+        'Build a shelter',
+        'Built where you’re looking. Drag to move it.',
+        150,
+      ),
     ],
     sprite: 'shelter',
   },

@@ -75,7 +75,12 @@ describe('prototype v2.2 import', () => {
     }
     const ball = fixture.items.find((item) => item.type === 'ball')!;
     const mushroom = fixture.items.find((item) => item.type === 'shroomB')!;
-    expect(world.entities[ball.id]?.state).toEqual({ vx: 0, h: 0, vh: 0 });
+    expect(world.entities[ball.id]?.state).toEqual({
+      vx: 0,
+      h: 0,
+      vh: 0,
+      catchUntil: 0,
+    });
     expect(world.entities[mushroom.id]?.state).toEqual({
       born: expect.any(Number),
       rotten: false,

@@ -327,8 +327,10 @@ describe('eating', () => {
 });
 
 describe('ball', () => {
-  const motionOf = (world: World) =>
-    stateOf(world, 'ball') as { vx: number; h: number; vh: number };
+  const motionOf = (world: World) => {
+    const { vx, h, vh } = stateOf(world, 'ball');
+    return { vx, h, vh } as { vx: number; h: number; vh: number };
+  };
   const kick = (power: number): Command => ({
     type: 'kick',
     target: 'ball',
@@ -368,6 +370,34 @@ describe('ball', () => {
     expect(Math.abs(vx)).toBeGreaterThanOrEqual(60 / REAL);
     expect(Math.abs(vx)).toBeLessThanOrEqual(130 / REAL);
     expect({ h, vh }).toEqual({ h: 0, vh: 0 });
+  });
+});
+
+describe('a game of catch', () => {
+  const play: Interaction = { actor: pip, target: 'ball', verb: 'play' };
+  const ball = (catchUntil = 0) =>
+    garden(1, { id: 'ball', type: 'ball', x: 5, state: { catchUntil } });
+  const paid = (world: World) => {
+    const after = resolved(world, play).world;
+    return { coins: after.player.coins - world.player.coins, after };
+  };
+
+  it('starts with the player’s kick', () => {
+    const kicked = run(ball(), 1000, [
+      { type: 'kick', target: 'ball', dir: 1, power: 30 },
+    ]);
+    expect(stateOf(kicked, 'ball').catchUntil).toBe(NOW + 1000 + 75_000 * REAL);
+  });
+
+  it('pays 2 once a Kith plays after the player’s kick, once', () => {
+    const first = paid(ball(NOW + 1));
+    expect(first.coins).toBe(2);
+    expect(paid(first.after).coins).toBe(0);
+  });
+
+  it('pays nothing without the player’s kick, or once it is long past', () => {
+    expect(paid(ball()).coins).toBe(0);
+    expect(paid(ball(NOW)).coins).toBe(0);
   });
 });
 
