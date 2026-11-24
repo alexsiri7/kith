@@ -291,7 +291,7 @@ describe('eating', () => {
       expect(fed.entities.food).toBeUndefined();
       expect(needsOf(fed).hunger).toBeCloseTo(0.8 - hunger);
       expect(events).toEqual([{ type: 'ate', actor: 'pip', target: 'food' }]);
-      expect(valence).toBe(0.4);
+      expect(valence).toBe(type === 'mushroom-brown' ? 0.15 : 0);
       const rotten = garden(1, {
         id: 'food',
         type,
