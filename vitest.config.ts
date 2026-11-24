@@ -2,7 +2,7 @@ import { defaultServerConditions } from 'vite';
 import { configDefaults, defineConfig } from 'vitest/config';
 import { sourceCondition } from './source-condition.js';
 
-/** Timing budgets, run alone after every other test so nothing slows them. */
+/** Timing budgets, run one at a time after every other test so nothing slows them. */
 const budgets = [
   'packages/*/src/**/*.budget.test.ts',
   'tests/**/*.budget.test.ts',
@@ -37,6 +37,7 @@ export default defineConfig({
           name: 'budgets',
           include: budgets,
           sequence: { groupOrder: 1 },
+          fileParallelism: false,
         },
       },
     ],
