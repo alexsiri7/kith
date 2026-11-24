@@ -59,6 +59,12 @@ export const BALANCE: readonly {
       coins: 0,
       present: { minutes: 40, hand: HAND_NEAR },
     },
+    /**
+     * Intended difference: the engine has no rule-made wishes, which legacy-sim
+     * makes as the app did without Claude; the engine leaves wishes to the
+     * cortex. Its Kith wish for nothing here, so a chase counts as play
+     * instead: the prototype's Kith chased critters only when they wished to.
+     */
     limits: { maxResting: 0.6, minMeals: 1, minPlayingOrWishing: 0.25 },
   },
   {
