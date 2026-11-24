@@ -2,22 +2,20 @@ import {
   DOCK_X,
   KITH_LANGUAGE,
   KITH_MIND,
+  MIGRATIONS,
   registry,
   SEED_CAKE_PRICE,
-  TREE_X,
 } from '../packages/content/src/index.js';
 import {
   catchUp,
-  createEntity,
-  createWorld,
+  deserialiseWorld,
   fears,
   GAME_DAY_MS,
   GARDEN_TIME_SCALE,
-  gameTimeParts,
   knows,
   nextFloat,
+  seedStream,
   step,
-  type EntityInit,
   type GameEvent,
   type Language,
   type Mind,
@@ -35,8 +33,8 @@ import type {
 // The scenarios count real time, as the prototype did; the engine counts
 // game time, GARDEN_TIME_SCALE times faster.
 const REAL = GARDEN_TIME_SCALE;
-/** legacy-sim's start, on the game clock, so both gardens see the same weather. */
-const START = Date.UTC(2026, 9, 14, 9) * REAL;
+/** legacy-sim's start, so both gardens see the same weather. */
+const START = Date.UTC(2026, 9, 14, 9);
 /** The app steps a live garden at most 200 real ms at a time. */
 const LIVE_STEP_REAL = 200;
 const LIVE_STEP = LIVE_STEP_REAL * REAL;
@@ -94,83 +92,58 @@ export const engineSim: ScenarioSim = {
   },
 };
 
-/** legacy-sim's new world: the same garden, Kith hatching at the start. */
+/**
+ * legacy-sim's new world, imported as the prototype would have saved it:
+ * its garden, with every Kith an egg that hatches at the start.
+ */
 function garden({ seed, kith, coins }: WorldSpec): World {
-  let world = createWorld(seed);
-  const { day } = gameTimeParts(START);
-  const names = [
-    'Pip',
-    'Moss',
-    ...Array.from({ length: kith }, (_, i) => `K${i}`),
-  ];
-  const inits: EntityInit[] = [];
-  for (let i = 0; i < kith; i++) {
-    let genome: Mind['genome'];
-    [genome, world] = newGenome(world);
-    inits.push({
-      id: `kith-${i + 1}`,
-      type: 'kith',
-      x: i === 0 ? 280 : i === 1 ? 380 : 300 + i * 40,
-      state: { name: names[i], stage: 'egg', hatchAt: START, genome },
-    });
-  }
-  inits.push(
-    { id: 'tock', type: 'tock', x: DOCK_X },
-    { id: 'ball', type: 'ball', x: 330 },
-    { id: 'shelter', type: 'shelter', x: 95 },
-    ...[470, 515, 560].map((x, i) => ({
-      id: `carrot-${i + 1}`,
-      type: 'carrot',
-      x,
-      state: { growth: [1, 0.55, 0.2][i] },
-    })),
-    { id: 'berry-bush', type: 'berry-bush', x: 1520, state: { berries: 2 } },
-    { id: 'beehive', type: 'beehive', x: 1060 },
-    { id: 'tree', type: 'tree', x: TREE_X },
-    { id: 'shade', type: 'shade', x: TREE_X },
-    { id: 'squirrel', type: 'squirrel', x: TREE_X },
-    { id: 'butterfly-1', type: 'butterfly', x: 700 },
-    { id: 'butterfly-2', type: 'butterfly', x: 2150 },
-    { id: 'lever', type: 'lever', x: 1135 },
-    { id: 'word-board', type: 'word-board', x: 830 },
-    { id: 'music-box', type: 'music-box', x: 970 },
-    { id: 'food-machine', type: 'food-machine', x: 1760 },
-    { id: 'cactus', type: 'cactus', x: 2090 },
-    { id: 'flowers', type: 'flowers', x: 2250 },
-    { id: 'river', type: 'river', x: 1240 },
-  );
-  return {
-    ...world,
-    clock: { ...world.clock, simTime: START },
-    entities: Object.fromEntries(
-      inits.map((init) => [init.id, createEntity(registry, init)]),
-    ),
-    // Today's allowance and presence count as already paid, as in legacy-sim.
-    player: {
-      ...world.player,
-      coins,
-      allowanceDay: day,
-      presence: { day, ms: 0, coins: 0 },
-    },
-  };
-}
-
-/** legacy-sim's newGenome, from the world's genetics stream. */
-function newGenome(world: World): [Mind['genome'], World] {
-  let { genetics } = world.rng;
+  let genetics = seedStream(seed, 'genetics');
   const rand = () => {
     const draw = nextFloat(genetics);
     genetics = draw.state;
     return draw.value;
   };
-  const genome = {
-    curiosity: rand(),
-    agreeable: rand(),
-    sociability: rand(),
-    hardiness: rand(),
-    learnRate: 0.7 + rand() * 0.7,
+  const names = ['Pip', 'Moss'];
+  const eggs = Array.from({ length: kith }, (_, i) => ({
+    id: `kith-${i + 1}`,
+    name: names[i] ?? `K${i}`,
+    stage: 'egg',
+    hatchAt: START,
+    born: null,
+    dies: null,
+    alive: true,
+    health: 1,
+    x: i === 0 ? 280 : i === 1 ? 380 : 300 + i * 40,
+    // legacy-sim's newGenome.
+    genome: {
+      curiosity: rand(),
+      agreeable: rand(),
+      sociability: rand(),
+      hardiness: rand(),
+      learnRate: 0.7 + rand() * 0.7,
+      syll: ['ba', 'mi', 'nu'],
+    },
+  }));
+  const save = {
+    v: 1,
+    seed,
+    scale: REAL,
+    simTime: START,
+    coins,
+    presenceMs: 0,
+    presenceCoins: 0,
+    playerName: 'A',
+    sel: eggs[0]?.id ?? null,
+    kith: eggs,
+    robot: { name: 'Tock', x: DOCK_X },
+    items: [{ id: 'ball', type: 'ball', x: 330, born: START }],
+    log: [],
+    moments: [],
+    dreams: [],
+    pending: [],
+    bridge: false,
   };
-  return [genome, { ...world, rng: { ...world.rng, genetics } }];
+  return deserialiseWorld(JSON.stringify(save), registry, MIGRATIONS);
 }
 
 function visit(

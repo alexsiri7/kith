@@ -9,7 +9,7 @@ import { engineSim } from './engine-sim.js';
 // The server catches up in a process that has been running, so the engine's
 // code is warmed first, as legacy-sim's earlier scenarios warm its.
 beforeAll(() => {
-  engineSim.run({ seed: 1, kith: 4, coins: 100, days: 1, present: false });
+  engineSim.run({ seed: 1, kith: 4, coins: 100, days: 3, present: false });
 });
 
 // Each retry reruns a scenario whole, so it passes on its best of three runs
