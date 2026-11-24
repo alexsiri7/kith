@@ -739,6 +739,21 @@ describe('Tock sees a cold Kith to shelter', () => {
       ),
     ).toBeLessThanOrEqual(34 + 60);
   });
+  it('stands on its side of a Kith at the river’s bank, leaving the bridge up', () => {
+    const start = garden({
+      kith: { pip: { x: 1170, needs: { cold: 0.7 } } },
+      entities: [RIVER, LEVER, SHELTER],
+    });
+    expect(firstTask(start)).toEqual({
+      kind: 'guide',
+      kith: 'pip',
+      shelter: 'shelter',
+    });
+    const { world, events } = run(start, saidIt('home!'), MINUTE);
+    expect(said(events, 'home!')).toBe(1);
+    expect(said(events, 'bridge!')).toBe(0);
+    expect(bridge(world)).toBe(false);
+  });
 });
 
 describe("Tock's rules apply in priority order", () => {

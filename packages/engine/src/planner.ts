@@ -338,9 +338,11 @@ const going = (mind: Mind) => mind.act !== null && !mind.act.done;
 const standBy = (x: number, from: number, offset: number) =>
   x + (from < x ? -offset : offset);
 
-function beside(def: PlannerDef, x: number): number {
+/** Where it stands by one at `x`: past it, unless that is out of bounds or across a zone. */
+function beside(def: PlannerDef, zones: readonly Zone[], x: number): number {
   const { beside, bounds } = def.movement;
-  return x + (x + beside > bounds[1] ? -beside : beside);
+  const past = x + beside;
+  return past > bounds[1] || !reaches(zones, x, past) ? x - beside : past;
 }
 
 function said(self: Self, text: string, events: GameEvent[]) {
@@ -551,8 +553,9 @@ function choose(
   for (const ward of wards) {
     if (!hungry(def, ward) || foodNear(world, self, ward)) continue;
     if (going(ward.mind) && ward.mind.act?.verb === def.feed.verb) continue;
-    if (!reaches(zones, x, beside(def, ward.x))) {
-      const lever = leverTask(world, self, zones, x, beside(def, ward.x));
+    const by = beside(def, zones, ward.x);
+    if (!reaches(zones, x, by)) {
+      const lever = leverTask(world, self, zones, x, by);
       if (lever !== null) return take(lever);
       continue;
     }
@@ -586,8 +589,9 @@ function choose(
     }
     const shelter = nearestShelter(world, self, zones, ward);
     if (shelter === undefined) continue;
-    if (!reaches(zones, x, beside(def, ward.x))) {
-      const lever = leverTask(world, self, zones, x, beside(def, ward.x));
+    const by = beside(def, zones, ward.x);
+    if (!reaches(zones, x, by)) {
+      const lever = leverTask(world, self, zones, x, by);
       if (lever !== null) return take(lever);
       continue;
     }
@@ -597,7 +601,13 @@ function choose(
 }
 
 /** Where the task takes it, or undefined once it cannot be done or is over. */
-function whereTo(world: World, self: Self, task: Task, x: number) {
+function whereTo(
+  world: World,
+  self: Self,
+  zones: readonly Zone[],
+  task: Task,
+  x: number,
+) {
   const { def } = self;
   if (task.kind === 'lever') {
     const lever = world.entities[task.lever];
@@ -622,7 +632,7 @@ function whereTo(world: World, self: Self, task: Task, x: number) {
   ) {
     return undefined;
   }
-  return beside(def, ward.x);
+  return beside(def, zones, ward.x);
 }
 
 /** Ends its task, putting down whatever it carries where it stands. */
@@ -959,12 +969,12 @@ function walk(
   let tx: number | undefined;
   let pottering: Partial<Planner> = {};
   if (task !== null) {
-    tx = whereTo(world, self, task, x);
+    tx = whereTo(world, self, zones, task, x);
     if (tx !== undefined && task.kind !== 'lever' && !reaches(zones, x, tx)) {
       world = drop(world, self);
       task = leverTask(world, self, zones, x, tx);
       world = withPlanner(world, self, { task });
-      tx = task === null ? undefined : whereTo(world, self, task, x);
+      tx = task === null ? undefined : whereTo(world, self, zones, task, x);
     }
     if (tx === undefined) return drop(world, self);
   } else {
