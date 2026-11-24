@@ -249,6 +249,17 @@ describe('prototype v2.2 import', () => {
     expect(() => load(kite)).toThrow('Unknown prototype item type "kite"');
   });
 
+  it.each([
+    ['a bond', { rel: { familiarity: 1.2, affection: 0, trust: 0 } }],
+    ['a need', { d: { ...fixture.kith[0]!.d, hunger: 1.5 } }],
+    ['an opinion', { objVal: { hive: -2 } }],
+    ['a trait', { genome: { ...fixture.kith[0]!.genome, curiosity: 3 } }],
+    ['a belief', { beliefs: [{ about: 'tock', feel: 2, text: '', s: 1 }] }],
+  ])('refuses a Kith with %s out of range as a save', (_, field) => {
+    const odd = { ...fixture, kith: [{ ...fixture.kith[0]!, ...field }] };
+    expect(() => load(odd)).toThrow('Not a prototype v2.2 save');
+  });
+
   it('refuses anything that is not a prototype save', () => {
     expect(() => load({})).toThrow('Not a prototype v2.2 save');
   });

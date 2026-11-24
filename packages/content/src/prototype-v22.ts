@@ -1,8 +1,10 @@
 import {
+  bondSchema,
   createEntity,
   formatIssues,
   GARDEN_TIME_SCALE,
   gameTimeParts,
+  genomeSchema,
   SCHEMA_VERSION,
   seedStreams,
   type Entity,
@@ -42,11 +44,8 @@ const OPINION_TYPES = {
   brown: 'mushroom-brown',
 } as const satisfies Readonly<Record<string, TypeId>>;
 
-const bond = z.object({
-  familiarity: z.number(),
-  affection: z.number(),
-  trust: z.number(),
-});
+const level = z.number().min(0).max(1);
+const opinion = z.number().min(-1).max(1);
 
 /**
  * A v2.2 prototype save, checked for the fields the world model holds. What
@@ -79,24 +78,17 @@ export const prototypeSave = z.object({
       health: z.number(),
       x: z.number(),
       asleep: z.boolean().optional(),
-      d: z.record(z.enum(NEEDS), z.number()).optional(),
-      genome: z
-        .object({
-          curiosity: z.number(),
-          agreeable: z.number(),
-          sociability: z.number(),
-          hardiness: z.number(),
-          learnRate: z.number(),
-          syll: z.array(z.string()),
-        })
+      d: z.record(z.enum(NEEDS), level).optional(),
+      genome: genomeSchema
+        .extend({ syll: z.array(z.string().min(1)).min(1) })
         .optional(),
       objVal: z
         .partialRecord(
           z.enum(Object.keys(OPINION_TYPES) as (keyof typeof OPINION_TYPES)[]),
-          z.number(),
+          opinion,
         )
         .optional(),
-      riverFear: z.number().optional(),
+      riverFear: level.optional(),
       lex: z
         .record(z.string(), z.object({ m: z.string(), s: z.number() }))
         .optional(),
@@ -104,15 +96,15 @@ export const prototypeSave = z.object({
         .array(
           z.object({
             about: z.string(),
-            feel: z.number(),
+            feel: opinion,
             text: z.string(),
-            s: z.number(),
+            s: level,
           }),
         )
         .optional(),
-      rel: bond.optional(),
-      kin: z.record(z.string(), bond).optional(),
-      robotRel: bond.optional(),
+      rel: bondSchema.optional(),
+      kin: z.record(z.string(), bondSchema).optional(),
+      robotRel: bondSchema.optional(),
     }),
   ),
   robot: z.object({ name: z.string(), x: z.number() }),

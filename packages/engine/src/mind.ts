@@ -172,7 +172,7 @@ export interface MindDef {
   };
 }
 
-const genome = z.object({
+export const genomeSchema = z.object({
   curiosity: z.number().min(0).max(1),
   hardiness: z.number().min(0).max(1),
   sociability: z.number().min(0).max(1),
@@ -220,7 +220,7 @@ export const mindShape = {
   alive: z.boolean().default(true),
   health: z.number().min(0).max(1).default(1),
   needs: levels.default({}),
-  genome: genome.default({
+  genome: genomeSchema.default({
     curiosity: 0.5,
     hardiness: 0.5,
     sociability: 0.5,
@@ -282,7 +282,7 @@ export type Mind = z.infer<typeof mindState>;
 export type Act = NonNullable<Mind['act']>;
 export type Bias = Mind['biases'][number];
 export type Genome = Mind['genome'];
-export const TRAITS = genome.keyof().options;
+export const TRAITS = genomeSchema.keyof().options;
 export type Trait = (typeof TRAITS)[number];
 
 /** Hatched, alive, awake and on dry land: free to act in the world. */
