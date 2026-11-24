@@ -250,12 +250,26 @@ describe('prototype v2.2 import', () => {
   });
 
   it.each([
-    ['a bond', { rel: { familiarity: 1.2, affection: 0, trust: 0 } }],
-    ['a need', { d: { ...fixture.kith[0]!.d, hunger: 1.5 } }],
-    ['an opinion', { objVal: { hive: -2 } }],
-    ['a trait', { genome: { ...fixture.kith[0]!.genome, curiosity: 3 } }],
-    ['a belief', { beliefs: [{ about: 'tock', feel: 2, text: '', s: 1 }] }],
-  ])('refuses a Kith with %s out of range as a save', (_, field) => {
+    [
+      'a bond out of range',
+      { rel: { familiarity: 1.2, affection: 0, trust: 0 } },
+    ],
+    ['a need out of range', { d: { ...fixture.kith[0]!.d, hunger: 1.5 } }],
+    ['an opinion out of range', { objVal: { hive: -2 } }],
+    [
+      'a trait out of range',
+      { genome: { ...fixture.kith[0]!.genome, curiosity: 3 } },
+    ],
+    [
+      'a belief out of range',
+      { beliefs: [{ about: 'tock', feel: 2, text: '', s: 1 }] },
+    ],
+    ['no syllables', { genome: { ...fixture.kith[0]!.genome, syll: [] } }],
+    [
+      'a blank syllable',
+      { genome: { ...fixture.kith[0]!.genome, syll: [''] } },
+    ],
+  ])('refuses a Kith with %s as a save', (_, field) => {
     const odd = { ...fixture, kith: [{ ...fixture.kith[0]!, ...field }] };
     expect(() => load(odd)).toThrow('Not a prototype v2.2 save');
   });
