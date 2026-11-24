@@ -49,6 +49,12 @@ export function sideOf(zone: Zone, x: number): -1 | 0 | 1 {
   return x < zone.lo ? -1 : x > zone.hi ? 1 : 0;
 }
 
+/** Whether a move from `from` to `to` would enter `zone` while it is impassable. */
+export function enters(zone: Zone, from: number, to: number): boolean {
+  const side = sideOf(zone, from);
+  return !zone.passable && side !== 0 && sideOf(zone, to) !== side;
+}
+
 /** Impassable zones a move from `from` to `to` would enter, nearest first. */
 export function crossings(
   zones: readonly Zone[],
@@ -56,10 +62,7 @@ export function crossings(
   to: number,
 ): Zone[] {
   return zones
-    .filter((zone) => {
-      const side = sideOf(zone, from);
-      return !zone.passable && side !== 0 && sideOf(zone, to) !== side;
-    })
+    .filter((zone) => enters(zone, from, to))
     .sort((a, b) => Math.abs(a.x - from) - Math.abs(b.x - from));
 }
 

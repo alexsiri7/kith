@@ -4,6 +4,7 @@ import type { GameEvent } from './event.js';
 import { interact } from './interact.js';
 import { hear, languageStep, notice } from './language.js';
 import { runLifecycles } from './lifecycle.js';
+import { kick, moveBodies } from './motion.js';
 import { planStep } from './planner.js';
 import type { Registry } from './registry.js';
 import { befriend, grieve, socialStep } from './social.js';
@@ -35,18 +36,19 @@ export const CATCH_UP_STEP_MS = 360_000;
 
 /**
  * Advances the world by `dtMs` game milliseconds, applying `commands` in
- * order, then runs every lifecycle and zone current, then lets every entity
- * whose type declares a planner look after the others, every one whose type
- * declares a mind think, every one whose type declares language
- * remember, forget and chatter, and every one whose type declares social
- * life hatch, keep company, warn, lay eggs and grieve. Pure: returns a new
- * world and never mutates its input.
+ * order, then runs every lifecycle, moves every kicked body and runs every
+ * zone current, then lets every entity whose type declares a planner look
+ * after the others, every one whose type declares a mind think, every one
+ * whose type declares language remember, forget and chatter, and every one
+ * whose type declares social life hatch, keep company, warn, lay eggs and
+ * grieve. Pure: returns a new world and never mutates its input.
  *
  * `use` is the player's interaction through the target's affordances and
  * does nothing when refused. `tickle`, `scold`, `say` and `point` reach the
  * selected Kith; `cortexIntent` and `setWants` bias a Kith's choices;
- * `rename` names a Kith or an egg. Other commands that act on entities have
- * no effect yet.
+ * `rename` names a Kith or an egg; `kick` kicks any entity whose type declares
+ * motion, at `power` px per game second. Other commands that act on entities
+ * have no effect yet.
  */
 export function step(
   world: World,
@@ -96,10 +98,14 @@ export function step(
       next = notice(next, ctx.registry, command.target);
     } else if (command.type === 'rename') {
       next = rename(next, ctx.registry, command.kith, command.name);
+    } else if (command.type === 'kick') {
+      const { target, dir, power } = command;
+      next = kick(next, ctx.registry, target, dir, power);
     }
   }
   const lived = runLifecycles(next, ctx.registry, world.clock.simTime);
-  next = zoneCurrents(lived.world, ctx.registry, dtMs);
+  next = moveBodies(lived.world, ctx.registry, dtMs);
+  next = zoneCurrents(next, ctx.registry, dtMs);
   events.push(...lived.events);
   for (const id of Object.keys(next.entities)) {
     const result = planStep(

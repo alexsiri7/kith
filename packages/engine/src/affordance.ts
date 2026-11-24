@@ -1,5 +1,6 @@
 import type { MeaningId, NeedId, TypeId, VerbId } from './entity.js';
 import type { GameEvent } from './event.js';
+import { ACTIVITIES } from './mind.js';
 import type { Target } from './target.js';
 import type { WeatherFlag } from './weather.js';
 import type { EntityId, World } from './world.js';
@@ -69,6 +70,11 @@ export type InteractionEventType = Extract<
  * does not know yet, for `ms`, and teaches it to the learner if it is awake
  * within `within` px: the acting Kith, or the selected Kith when the player
  * acts, at the strength for the actor's kind.
+ *
+ * `bias` names a verb or one of the mind's activities, such as `sleep`.
+ * `kick` rolls the target, whose type declares motion, along the ground in
+ * a direction and at a power between the two, in px per game second, drawn
+ * from the `behaviour` stream.
  */
 export type Effect =
   | { readonly kind: 'need'; readonly need: NeedId; readonly delta: number }
@@ -121,6 +127,7 @@ export type Effect =
   | { readonly kind: 'moment'; readonly text: string; readonly coins?: number }
   | { readonly kind: 'swarm'; readonly ms: number }
   | { readonly kind: 'sick'; readonly ms: number }
+  | { readonly kind: 'kick'; readonly power: readonly [number, number] }
   | {
       readonly kind: 'bias';
       readonly verb: VerbId;
@@ -160,6 +167,14 @@ export interface AffordanceDef {
   readonly outcomes: readonly OutcomeDef[];
   /** How long the target refuses this verb from anyone after it resolves. */
   readonly cooldownMs?: number;
+  /**
+   * A mind setting out to do this picks up the nearest loose entity of these
+   * types within `within` px of itself, and puts it down when the act ends.
+   */
+  readonly brings?: {
+    readonly types: readonly TypeId[];
+    readonly within: number;
+  };
 }
 
 export interface EffectContext {
@@ -272,6 +287,12 @@ function effectRefs(effect: Effect): FieldRef[] {
         { field: 'shown', of: 'target', kind: 'number' },
         { field: 'shownUntil', of: 'target', kind: 'number' },
       ];
+    case 'kick':
+      return ['vx', 'h', 'vh'].map((field) => ({
+        field,
+        of: 'target',
+        kind: 'number',
+      }));
     default:
       return [];
   }
@@ -328,6 +349,8 @@ function fieldProblem(
   return undefined;
 }
 
+const activities: ReadonlySet<string> = new Set(ACTIVITIES);
+
 function effectProblems(effect: Effect, known: KnownContent): string[] {
   const problems: string[] = [];
   if ('ms' in effect && !(effect.ms >= 0)) {
@@ -378,10 +401,17 @@ function effectProblems(effect: Effect, known: KnownContent): string[] {
       }
       break;
     case 'bias':
-      if (!known.verbs.has(effect.verb)) {
+      if (!known.verbs.has(effect.verb) && !activities.has(effect.verb)) {
         problems.push(`biases unknown verb "${effect.verb}"`);
       }
       break;
+    case 'kick': {
+      const [min, max] = effect.power;
+      if (!(min >= 0 && max >= min)) {
+        problems.push(`kick has invalid power [${min}, ${max}]`);
+      }
+      break;
+    }
     case 'custom':
       if (!known.customEffects.has(effect.fn)) {
         problems.push(`calls unregistered custom effect "${effect.fn}"`);
@@ -454,6 +484,14 @@ export function affordanceProblems(
     const [min, max] = affordance.duration ?? [0, 0];
     if (!(min >= 0 && max >= min)) say(`has invalid duration [${min}, ${max}]`);
     if (!((affordance.cooldownMs ?? 0) >= 0)) say('has a negative cooldown');
+    if (affordance.brings !== undefined) {
+      for (const type of affordance.brings.types) {
+        if (!known.types.has(type)) say(`brings unknown type "${type}"`);
+      }
+      if (!(affordance.brings.within >= 0)) {
+        say('brings from a negative distance');
+      }
+    }
     const results = affordance.outcomes.flatMap((outcome) => [
       outcome,
       ...(outcome.otherwise === undefined ? [] : [outcome.otherwise]),

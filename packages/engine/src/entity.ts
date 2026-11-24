@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import type { AffordanceDef, EffectList, OutcomeResult } from './affordance.js';
+import type { AuraDef } from './aura.js';
 import type { LanguageDef } from './language.js';
 import type { LifecycleDef } from './lifecycle.js';
 import type { MindDef } from './mind.js';
+import type { MotionDef } from './motion.js';
 import type { PlannerDef } from './planner.js';
 import type { Registry } from './registry.js';
 import type { SocialDef } from './social.js';
@@ -37,6 +39,8 @@ export interface Body {
   readonly placeable?: boolean;
   readonly floats?: boolean;
   readonly sinks?: boolean;
+  /** Lets it be kicked, fly, bounce and roll to rest. */
+  readonly motion?: MotionDef;
 }
 
 export interface Perception {
@@ -97,6 +101,8 @@ export interface EntityType<S = unknown> {
   readonly lifecycle?: LifecycleDef;
   /** Makes each entity of the type look after others by its planner's rules. */
   readonly planner?: PlannerDef;
+  /** How each entity of the type affects the needs of minds near it. */
+  readonly aura?: AuraDef;
   readonly sprite: SpriteRef;
 }
 

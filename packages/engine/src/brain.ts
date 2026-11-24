@@ -1,11 +1,14 @@
+import { aurasReaching } from './aura.js';
 import type { Wish } from './command.js';
 import type { Category, Entity, EntityType, TypeId, VerbId } from './entity.js';
 import type { GameEvent } from './event.js';
 import {
+  actorKind,
   affect,
   checkInteraction,
   engage,
   interact,
+  refusalOf,
   type Interaction,
 } from './interact.js';
 import {
@@ -23,7 +26,7 @@ import { nextFloat } from './rng.js';
 import type { Presence, StepResult } from './step.js';
 import type { Target } from './target.js';
 import { withEntity, type EntityId, type World } from './world.js';
-import { crossings, sideOf, zonesOf, type Zone } from './zone.js';
+import { crossings, enters, sideOf, zonesOf, type Zone } from './zone.js';
 
 const HOUR_MS = 3_600_000;
 
@@ -159,8 +162,9 @@ function worth(
   category: ValueCategory,
 ): number {
   let total = 0;
-  for (const [need, level] of Object.entries(mind.needs)) {
-    total += level * valueOf(mind, def, need, verb, category);
+  for (const need in mind.needs) {
+    const level = mind.needs[need]!;
+    if (level !== 0) total += level * valueOf(mind, def, need, verb, category);
   }
   return total;
 }
@@ -211,8 +215,8 @@ function reachable(
   from: number,
   to: number,
 ): boolean {
-  return !crossings(zones, from, to).some((zone) =>
-    fears(mind, def, zone.type),
+  return !zones.some(
+    (zone) => enters(zone, from, to) && fears(mind, def, zone.type),
   );
 }
 
@@ -246,6 +250,8 @@ export function attend(
   const now = world.clock.simTime;
   const zones = zonesOf(world, registry);
   const { bonds } = me.state as Partial<Social>;
+  const acting = actor(self);
+  const kind = actorKind(world, registry, { actor: acting, target: id });
   const attended: Attended[] = [];
   for (const other of Object.values(world.entities)) {
     if (other.id === id || other.carriedBy !== undefined || other.heldByPlayer)
@@ -257,28 +263,26 @@ export function attend(
     const opinion = mind.opinions[type.id] ?? 0;
     if (opinion < def.attention.avoidBelow) continue;
     if (!reachable(zones, mind, def, me.x, x)) continue;
-    const verbs = type.affordances
-      .map((affordance) => affordance.verb)
-      .filter(
-        (verb) =>
-          checkInteraction(world, registry, {
-            actor: actor(self),
-            target: other.id,
-            verb,
-          }).ok,
-      );
+    const verbs: VerbId[] = [];
+    let relevance = -Infinity;
+    let bias = 0;
+    for (const affordance of type.affordances) {
+      const { verb } = affordance;
+      const interaction = { actor: acting, target: other.id, verb };
+      if (
+        refusalOf(world, interaction, other, affordance, kind) !== undefined
+      ) {
+        continue;
+      }
+      verbs.push(verb);
+      relevance = Math.max(relevance, worth(mind, def, verb, type.category));
+      bias = Math.max(bias, biasFor(mind, now, verb, other.id));
+    }
     if (verbs.length === 0) continue;
-    const relevance = Math.max(
-      ...verbs.map((verb) => worth(mind, def, verb, type.category)),
-    );
     const novelty =
       type.id in mind.opinions
         ? 0
         : def.attention.curiosity * mind.genome.curiosity;
-    const bias = Math.max(
-      0,
-      ...verbs.map((verb) => biasFor(mind, now, verb, other.id)),
-    );
     attended.push({
       id: other.id,
       type: type.id,
@@ -371,9 +375,11 @@ export function decide(
     (def.decision.noise[mind.stage] ?? def.decision.defaultNoise) *
     (1 + curiosity);
   const options: Option[] = [];
+  let { behaviour } = world.rng;
   for (const option of weighed) {
-    const [r, next] = roll(world);
-    world = next;
+    const draw = nextFloat(behaviour);
+    behaviour = draw.state;
+    const r = draw.value;
     const target = option.target?.kind === 'entity' ? option.target.id : null;
     options.push({
       ...option,
@@ -384,7 +390,10 @@ export function decide(
         (r - 0.5) * noise,
     });
   }
-  return { options: options.sort((a, b) => b.score - a.score), world };
+  return {
+    options: options.sort((a, b) => b.score - a.score),
+    world: { ...world, rng: { ...world.rng, behaviour } },
+  };
 }
 
 /**
@@ -442,9 +451,10 @@ function changeOpinion(
  * began moves the act's value by how much the act relieved it.
  */
 function finish(world: World, self: Self, events: GameEvent[]): World {
-  let mind = mindOf(world, self.id);
-  const { act } = mind;
+  const { act } = mindOf(world, self.id);
   if (act === null) return world;
+  world = putDown(world, self);
+  let mind = mindOf(world, self.id);
   const { learning } = self.def;
   const rate = learning.rate * mind.genome.learnRate;
   const [lo, hi] = learning.range;
@@ -473,6 +483,48 @@ function finish(world: World, self: Self, events: GameEvent[]): World {
       end: world.clock.simTime,
     },
   });
+}
+
+/** Sets down, where the mind stands, whatever it carries. */
+function putDown(world: World, self: Self): World {
+  const { x } = entityOf(world, self.id);
+  for (const entity of Object.values(world.entities)) {
+    if (entity.carriedBy !== self.id) continue;
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { carriedBy, ...loose } = entity;
+    world = withEntity(world, { ...loose, x });
+  }
+  return world;
+}
+
+/** Picks up what the affordance it sets out to do `brings`, if any is near. */
+function pickUp(world: World, self: Self, best: Option): World {
+  if (best.target?.kind !== 'entity' || best.type === null) return world;
+  const brings = self.registry.types
+    .get(best.type)
+    ?.affordances.find((affordance) => affordance.verb === best.verb)?.brings;
+  if (brings === undefined) return world;
+  const { x } = entityOf(world, self.id);
+  let nearest: Entity | undefined;
+  for (const entity of Object.values(world.entities)) {
+    if (
+      !brings.types.includes(entity.type) ||
+      entity.carriedBy !== undefined ||
+      entity.heldByPlayer === true ||
+      Math.abs(entity.x - x) > brings.within
+    ) {
+      continue;
+    }
+    if (
+      nearest === undefined ||
+      Math.abs(entity.x - x) < Math.abs(nearest.x - x)
+    ) {
+      nearest = entity;
+    }
+  }
+  return nearest === undefined
+    ? world
+    : withEntity(world, { ...nearest, carriedBy: self.id });
 }
 
 function stop(world: World, self: Self, act: Act): World {
@@ -535,6 +587,7 @@ function choose(world: World, self: Self, presence: Presence): World {
   } else if (best.target.kind === 'player') {
     act = { ...act, until: now + activities.approach.ms };
   }
+  world = pickUp(world, self, best);
   return withMind(world, self, {
     memory,
     act,
@@ -757,7 +810,10 @@ function pursue(
   return world;
 }
 
-/** Needs and health drift with time; health running out kills. */
+/**
+ * Needs and health drift with time, as auras that reach the mind scale and
+ * relieve them; health running out kills.
+ */
 function drift(
   world: World,
   self: Self,
@@ -769,6 +825,9 @@ function drift(
   const mind = mindOf(world, self.id);
   const me = entityOf(world, self.id);
   const hours = dtMs / HOUR_MS;
+  const auras = aurasReaching(world, self.registry, self.id).map(
+    (reaching) => reaching.aura,
+  );
   const needs: Record<string, number> = { ...mind.needs };
   for (const [need, d] of Object.entries(def.needs)) {
     const level = needs[need];
@@ -786,6 +845,10 @@ function drift(
           ? 1
           : d.genome.base + d.genome.per * mind.genome[d.genome.trait]) *
         (d.stage?.[mind.stage] ?? 1);
+      for (const aura of auras) rate *= aura.drift?.[need] ?? 1;
+    }
+    if (!mind.asleep) {
+      for (const aura of auras) rate += aura.relief?.[need] ?? 0;
     }
     let next = level + rate * hours;
     if (d.ease !== undefined) next -= next * Math.min(1, d.ease * hours);
@@ -808,6 +871,7 @@ function drift(
     actor: self.id,
     cause: harms[0]?.need ?? 'health',
   });
+  world = putDown(world, self);
   return withMind(world, self, { needs, health, alive: false, act: null });
 }
 
