@@ -5,6 +5,7 @@ import {
   type KnownContent,
 } from './affordance.js';
 import { auraProblems } from './aura.js';
+import { critterProblems } from './critter.js';
 import {
   formatIssues,
   type EntityType,
@@ -99,6 +100,14 @@ function typeProblems(type: EntityType, known: KnownContent): string[] {
   }
   if (type.aura !== undefined) {
     for (const problem of auraProblems(type.aura, state, known)) {
+      problems.push(`type "${type.id}" ${problem}`);
+    }
+  }
+  if (type.critter !== undefined) {
+    if (mind !== undefined) {
+      problems.push(`type "${type.id}" critter and mind would both move it`);
+    }
+    for (const problem of critterProblems(type.critter, state, known)) {
       problems.push(`type "${type.id}" ${problem}`);
     }
   }

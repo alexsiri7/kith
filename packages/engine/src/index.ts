@@ -2,6 +2,7 @@ export * from './affordance.js';
 export * from './aura.js';
 export * from './brain.js';
 export * from './clock.js';
+export * from './critter.js';
 export type * from './command.js';
 export * from './entity.js';
 export type * from './event.js';

@@ -1,5 +1,6 @@
 import { feedback, intend, think, wish } from './brain.js';
 import type { Command } from './command.js';
+import { moveCritters } from './critter.js';
 import type { GameEvent } from './event.js';
 import { interact } from './interact.js';
 import { hear, languageStep, notice } from './language.js';
@@ -36,12 +37,12 @@ export const CATCH_UP_STEP_MS = 360_000;
 
 /**
  * Advances the world by `dtMs` game milliseconds, applying `commands` in
- * order, then runs every lifecycle, moves every kicked body and runs every
- * zone current, then lets every entity whose type declares a planner look
- * after the others, every one whose type declares a mind think, every one
- * whose type declares language remember, forget and chatter, and every one
- * whose type declares social life hatch, keep company, warn, lay eggs and
- * grieve. Pure: returns a new world and never mutates its input.
+ * order, then runs every lifecycle, moves every kicked body, runs every zone
+ * current and moves every critter, then lets every entity whose type
+ * declares a planner look after the others, every one whose type declares a
+ * mind think, every one whose type declares language remember, forget and
+ * chatter, and every one whose type declares social life hatch, keep
+ * company, warn, lay eggs and grieve. Pure: returns a new world and never mutates its input.
  *
  * `use` is the player's interaction through the target's affordances and
  * does nothing when refused. `tickle`, `scold`, `say` and `point` reach the
@@ -106,6 +107,7 @@ export function step(
   const lived = runLifecycles(next, ctx.registry, world.clock.simTime);
   next = moveBodies(lived.world, ctx.registry, dtMs);
   next = zoneCurrents(next, ctx.registry, dtMs);
+  next = moveCritters(next, ctx.registry, dtMs);
   events.push(...lived.events);
   for (const id of Object.keys(next.entities)) {
     const result = planStep(
