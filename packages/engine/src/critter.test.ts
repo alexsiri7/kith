@@ -370,6 +370,15 @@ describe('critter definitions', () => {
             critter: { ...flier, flee: { ...flier.flee, to: 'home' } },
           },
           { ...moth, id: 'calm', critter: { ...flier, flee: calm } },
+          {
+            ...moth,
+            id: 'muddled',
+            state: z.object({
+              ...critterShape,
+              hidden: z.string().default('no'),
+              startledUntil: z.number().default(0),
+            }),
+          },
         ],
         needs: [],
         meanings: [],
@@ -384,6 +393,7 @@ describe('critter definitions', () => {
       'type "squirrel" critter reads unknown state field "startled"',
       'type "homeless" critter flees home but has none',
       'type "calm" critter has nothing that makes it flee',
+      'type "muddled" critter needs state field hidden: Invalid input: expected boolean, received string',
     ]) {
       expect(create).toThrow(problem);
     }

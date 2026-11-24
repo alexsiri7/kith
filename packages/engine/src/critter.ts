@@ -5,7 +5,7 @@ import {
   type KnownContent,
   type Predicate,
 } from './affordance.js';
-import type { Entity, TypeId } from './entity.js';
+import { formatIssues, type Entity, type TypeId } from './entity.js';
 import { test } from './interact.js';
 import type { Mind } from './mind.js';
 import type { Registry } from './registry.js';
@@ -83,6 +83,12 @@ export function critterProblems(
   for (const field of Object.keys(critterShape)) {
     if (!(field in defaults)) {
       problems.push(`critter needs state field "${field}"`);
+    }
+  }
+  const state = critterState.safeParse(defaults);
+  if (!state.success) {
+    for (const issue of formatIssues(state.error)) {
+      problems.push(`critter needs state field ${issue}`);
     }
   }
   const { home, bounds, wander, flee } = def;
