@@ -108,6 +108,38 @@ describe('weatherBetween', () => {
     expect(temp).toBeLessThanOrEqual(3);
     expect(weatherBetween(0, from, from + GAME_DAY_MS).frost).toBe(false);
   });
+
+  it('agrees with a from-0 reference trace even when from is off the sample grid', () => {
+    // Real disconnect timestamps are not multiples of SAMPLE_MS (360_000 ms),
+    // so the hysteresis read at `from` must come off a grid fixed at the
+    // world's epoch, not one re-anchored to `from` itself.
+    for (const seed of SEEDS) {
+      const days = 59;
+      const frostAt: number[] = [];
+      let freeze = false;
+      for (let t = 0; t <= days * GAME_DAY_MS; t += 360_000) {
+        const { temp } = weatherAt(seed, t);
+        if (temp < 1 && !freeze) {
+          freeze = true;
+          frostAt.push(t);
+        }
+        if (temp > 3) freeze = false;
+      }
+      for (let h = 0; h < (days - 1) * 24; h += 7) {
+        const from = h * HOUR_MS + 60_000; // one minute off the sample grid
+        const to = from + GAME_DAY_MS;
+        expect(weatherBetween(seed, from, to).frost).toBe(
+          frostAt.some((t) => t > from && t <= to),
+        );
+      }
+    }
+  });
+
+  it('carries a freeze beginning exactly at from as already live, not newly occurring', () => {
+    const from = 156_600_000;
+    expect(from % 360_000).toBe(0);
+    expect(weatherBetween(0, from, from + GAME_DAY_MS).frost).toBe(false);
+  });
 });
 
 describe('skyBodies', () => {
