@@ -11,6 +11,9 @@ import {
 const REAL = GARDEN_TIME_SCALE;
 const HOUR_MS = 3_600_000;
 
+/** The garden's walkable x-range, shared by everything that moves in it. */
+const GARDEN_BOUNDS = [40, 2360] as const;
+
 /** How a Kith's mind works: its needs, attention, choices and learning. */
 export const KITH_MIND: MindDef = {
   needs: {
@@ -47,7 +50,7 @@ export const KITH_MIND: MindDef = {
     slow: [{ need: 'cold', above: 0.6, factor: 0.6 }],
     sickFactor: 0.55,
     arriveWithin: 14,
-    bounds: [40, 2360],
+    bounds: GARDEN_BOUNDS,
     fleeDistance: 200,
     bank: { stop: 8, climbOut: 14 },
   },
@@ -354,7 +357,7 @@ export const TOCK_PLANNER: PlannerDef = {
     busy: 75 / REAL,
     idle: 30 / REAL,
     arriveWithin: 10,
-    bounds: [40, 2360],
+    bounds: GARDEN_BOUNDS,
     beside: 34,
   },
   words: {
