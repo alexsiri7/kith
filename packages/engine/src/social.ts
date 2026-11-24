@@ -342,6 +342,24 @@ function changed(bond: Bond, deltas: Partial<Bond>): Bond {
   };
 }
 
+/** Another entity's deed changes what `member` feels for it. */
+export function adjustBond(
+  world: World,
+  registry: Registry,
+  member: EntityId,
+  other: EntityId,
+  deltas: Partial<Bond>,
+): World {
+  const me = memberOf(world, registry, member);
+  if (me === null) return world;
+  return withState(world, me, {
+    bonds: {
+      ...me.social.bonds,
+      [other]: changed(bondWith(world, registry, me, other), deltas),
+    },
+  });
+}
+
 const BELIEFS_KEPT = 8;
 
 /** Strengthens and reshapes a belief about `about`, or starts one. */

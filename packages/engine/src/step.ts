@@ -4,6 +4,7 @@ import type { GameEvent } from './event.js';
 import { interact } from './interact.js';
 import { hear, languageStep, notice } from './language.js';
 import { runLifecycles } from './lifecycle.js';
+import { planStep } from './planner.js';
 import type { Registry } from './registry.js';
 import { befriend, grieve, socialStep } from './social.js';
 import type { EntityId, World } from './world.js';
@@ -35,7 +36,8 @@ export const CATCH_UP_STEP_MS = 360_000;
 /**
  * Advances the world by `dtMs` game milliseconds, applying `commands` in
  * order, then runs every lifecycle and zone current, then lets every entity
- * whose type declares a mind think, every one whose type declares language
+ * whose type declares a planner look after the others, every one whose type
+ * declares a mind think, every one whose type declares language
  * remember, forget and chatter, and every one whose type declares social
  * life hatch, keep company, warn, lay eggs and grieve. Pure: returns a new
  * world and never mutates its input.
@@ -99,6 +101,18 @@ export function step(
   const lived = runLifecycles(next, ctx.registry, world.clock.simTime);
   next = zoneCurrents(lived.world, ctx.registry, dtMs);
   events.push(...lived.events);
+  for (const id of Object.keys(next.entities)) {
+    const result = planStep(
+      next,
+      ctx.registry,
+      ctx.presence,
+      ctx.live,
+      id,
+      dtMs,
+    );
+    next = result.world;
+    events.push(...result.events);
+  }
   for (const id of Object.keys(next.entities)) {
     const result = think(next, ctx.registry, ctx.presence, id, dtMs);
     next = result.world;

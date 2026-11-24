@@ -15,6 +15,7 @@ import {
 import { languageProblems } from './language.js';
 import { lifecycleProblems } from './lifecycle.js';
 import { mindProblems } from './mind.js';
+import { plannerProblems } from './planner.js';
 import { socialProblems } from './social.js';
 
 export interface ContentDefinitions {
@@ -65,7 +66,7 @@ function typeProblems(type: EntityType, known: KnownContent): string[] {
   for (const problem of affordanceProblems(type.affordances, state, known)) {
     problems.push(`type "${type.id}" ${problem}`);
   }
-  const { zone, mind, language, social, lifecycle } = type;
+  const { zone, mind, language, social, lifecycle, planner } = type;
   const field = zone?.passableWhen;
   if (field !== undefined && typeof state[field] !== 'boolean') {
     problems.push(
@@ -112,6 +113,11 @@ function typeProblems(type: EntityType, known: KnownContent): string[] {
       problems.push(`type "${type.id}" social needs a mind and language`);
     }
     for (const problem of socialProblems(social, type, defaults.data, known)) {
+      problems.push(`type "${type.id}" ${problem}`);
+    }
+  }
+  if (planner !== undefined) {
+    for (const problem of plannerProblems(planner, defaults.data, known)) {
       problems.push(`type "${type.id}" ${problem}`);
     }
   }

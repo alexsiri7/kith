@@ -74,6 +74,11 @@ export function addCoins(world: World, coins: number): World {
   };
 }
 
+/** The world with `coins` taken from the player's wallet, or null when it holds fewer. */
+export function spendCoins(world: World, coins: number): World | null {
+  return coins <= world.player.coins ? addCoins(world, -coins) : null;
+}
+
 export function createWorld(seed: number): World {
   return {
     schemaVersion: SCHEMA_VERSION,

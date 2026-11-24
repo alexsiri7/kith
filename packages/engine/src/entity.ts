@@ -3,6 +3,7 @@ import type { AffordanceDef, EffectList, OutcomeResult } from './affordance.js';
 import type { LanguageDef } from './language.js';
 import type { LifecycleDef } from './lifecycle.js';
 import type { MindDef } from './mind.js';
+import type { PlannerDef } from './planner.js';
 import type { Registry } from './registry.js';
 import type { SocialDef } from './social.js';
 import type { EntityId } from './world.js';
@@ -94,6 +95,8 @@ export interface EntityType<S = unknown> {
   readonly social?: SocialDef;
   /** How each entity of the type grows, regrows, rots or decays by itself. */
   readonly lifecycle?: LifecycleDef;
+  /** Makes each entity of the type look after others by its planner's rules. */
+  readonly planner?: PlannerDef;
   readonly sprite: SpriteRef;
 }
 
