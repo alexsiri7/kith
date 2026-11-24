@@ -89,7 +89,7 @@ function idsOf(world: World, type: TypeId): EntityId[] {
  * `within` and clear of every hazard zone, passable or not, or null when
  * nowhere is.
  */
-function clearCentre(
+export function clearCentre(
   world: World,
   registry: Registry,
   x: number,

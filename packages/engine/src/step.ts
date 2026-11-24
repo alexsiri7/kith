@@ -3,6 +3,7 @@ import type { Command } from './command.js';
 import { moveCritters } from './critter.js';
 import { earn } from './economy.js';
 import type { GameEvent } from './event.js';
+import { dragTo, placeAt } from './hand.js';
 import { interact } from './interact.js';
 import { hear, languageStep, notice } from './language.js';
 import { runLifecycles } from './lifecycle.js';
@@ -52,8 +53,11 @@ export const CATCH_UP_STEP_MS = 360_000;
  * selected Kith; `cortexIntent` and `setWants` bias a Kith's choices;
  * `rename` names a Kith or an egg; `kick` kicks any entity whose type declares
  * motion, at `power` px per game second, marking it as the player's kick;
- * `buy` buys from the shop at `x` and does nothing when refused. Other
- * commands that act on entities have no effect yet.
+ * `buy` buys from the shop at `x` and does nothing when refused. `drag`
+ * picks up a draggable entity that can be carried, or slides any other;
+ * `place` puts down what the player holds, marked per its body's `byHand`,
+ * or drops a draggable structure clear of every zone. `spin` has no effect:
+ * the player spins through `use`.
  */
 export function step(
   world: World,
@@ -108,6 +112,10 @@ export function step(
       const { target, dir, power } = command;
       next = kick(next, ctx.registry, target, dir, power);
       next = playerKicked(next, ctx.registry, target);
+    } else if (command.type === 'drag') {
+      next = dragTo(next, ctx.registry, command.entity, command.x);
+    } else if (command.type === 'place') {
+      next = placeAt(next, ctx.registry, command.entity, command.x);
     } else if (command.type === 'buy') {
       const result = buy(next, ctx.registry, command.sku, command.x);
       if (result.ok) next = result.world;

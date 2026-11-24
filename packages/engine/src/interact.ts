@@ -19,6 +19,7 @@ import type { GameEvent } from './event.js';
 import { lexiconOf, listens, teach } from './language.js';
 import { launch } from './motion.js';
 import type { Registry } from './registry.js';
+import { BOND_KEYS, bondSchema } from './relationship.js';
 import { nextFloat } from './rng.js';
 import { weatherAt } from './weather.js';
 import {
@@ -319,6 +320,17 @@ function actorEffect(
           strength: effect.strength,
         },
       ]);
+    case 'bond':
+      return set('player', (current) => {
+        const bond = bondSchema.safeParse(current);
+        if (!bond.success) throw new Error(`${id} has no bond with the player`);
+        return Object.fromEntries(
+          BOND_KEYS.map((k) => [
+            k,
+            clamp(bond.data[k] + (effect.deltas[k] ?? 0)),
+          ]),
+        );
+      });
     default:
       throw new Error(`${effect.kind} is not an effect on the actor`);
   }

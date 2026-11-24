@@ -43,6 +43,11 @@ export interface Body {
   readonly sinks?: boolean;
   /** Lets it be kicked, fly, bounce and roll to rest. */
   readonly motion?: MotionDef;
+  /**
+   * Placing it by hand sets this number state field to now + `ms`, so an
+   * affordance can tell what the player gave by hand.
+   */
+  readonly byHand?: { readonly field: string; readonly ms: number };
 }
 
 export interface Perception {
