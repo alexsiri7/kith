@@ -5,7 +5,7 @@ import type { Sprite } from './sprite.js';
 
 /** Up its tree while hidden, else on the ground facing where it is going. */
 const SQUIRREL: Sprite = {
-  layer: 'scenery',
+  layer: 'critter',
   reach: 20,
   draw(g, entity, scene, at) {
     const { hidden, tx, fleeing } = entity.state as Critter;

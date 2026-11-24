@@ -23,7 +23,7 @@ export interface Place {
   readonly lift: number;
 }
 
-/** Back to front; within a layer, entities draw in the world's order. */
+/** Back to front; within a layer, entities draw in the world's order, but for the selected Kith. */
 export const LAYERS = [
   'ground',
   'scenery',

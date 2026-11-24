@@ -84,7 +84,10 @@ function placeOf(world: World, registry: Registry, entity: Entity): Place {
   return { x: entity.x, lift: 0 };
 }
 
-/** What is in view, back to front; what is carried goes in front of its carrier. */
+/**
+ * What is in view, back to front: the selected Kith in front of the others,
+ * and what is carried in front of its carrier.
+ */
 export function visible(
   world: World,
   registry: Registry,
@@ -100,6 +103,11 @@ export function visible(
     if (entity.carriedBy === undefined) layers.get(sprite.layer)!.push(drawn);
     else carried.push(drawn);
   }
+  const kith = layers.get('kith')!;
+  const selected = kith.findIndex(
+    ({ entity }) => entity.id === world.selectedKith,
+  );
+  if (selected !== -1) kith.push(...kith.splice(selected, 1));
   return [...[...layers.values()].flat(), ...carried];
 }
 

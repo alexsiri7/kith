@@ -59,6 +59,22 @@ describe('the renderer', () => {
     expect(ball?.at).toEqual({ x: world.entities.Pip!.x, lift: 19 });
   });
 
+  it('draws the squirrel over its tree whichever was planted first', () => {
+    const { squirrel, ...rest } = garden().entities;
+    const world = { ...garden(), entities: { squirrel: squirrel!, ...rest } };
+    const order = ids(world, 0);
+    expect(order.indexOf('tree')).toBeLessThan(order.indexOf('squirrel'));
+  });
+
+  it('draws the selected Kith in front of the others', () => {
+    for (const selectedKith of ['Pip', 'Moss']) {
+      const order = ids({ ...garden(), selectedKith }, 0);
+      expect(order.filter((id) => id === 'Pip' || id === 'Moss').at(-1)).toBe(
+        selectedKith,
+      );
+    }
+  });
+
   it.each([
     ['by day', gardenWhen((w) => !w.rain && !w.night)],
     ['at night', gardenWhen((w) => w.night && !w.rain)],
