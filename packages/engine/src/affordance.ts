@@ -1,6 +1,7 @@
 import type { MeaningId, NeedId, TypeId, VerbId } from './entity.js';
 import type { GameEvent } from './event.js';
 import { ACTIVITIES } from './mind.js';
+import { motionShape } from './motion.js';
 import type { Target } from './target.js';
 import type { WeatherFlag } from './weather.js';
 import type { EntityId, World } from './world.js';
@@ -288,7 +289,7 @@ function effectRefs(effect: Effect): FieldRef[] {
         { field: 'shownUntil', of: 'target', kind: 'number' },
       ];
     case 'kick':
-      return ['vx', 'h', 'vh'].map((field) => ({
+      return Object.keys(motionShape).map((field) => ({
         field,
         of: 'target',
         kind: 'number',
