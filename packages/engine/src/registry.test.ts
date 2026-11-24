@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import type { AffordanceDef } from './affordance.js';
 import type { EntityType } from './entity.js';
+import { plannerShape, type PlannerDef } from './planner.js';
 import { createRegistry } from './registry.js';
 
 const kick: AffordanceDef = {
@@ -242,6 +243,93 @@ describe('createRegistry', () => {
       'type "river" lifecycle rule 2 spawns fish at an empty list of offsets',
       'type "river" lifecycle rule 3 counts unknown type "frog"',
       'type "river" lifecycle rule 3 spawns river with a negative spread',
+    ]) {
+      expect(create).toThrow(problem);
+    }
+  });
+
+  it('reports planner problems', () => {
+    const levels = { hunger: 0.5 };
+    const planner: PlannerDef = {
+      looksAfter: 'kith',
+      movement: {
+        busy: 1,
+        idle: 1,
+        arriveWithin: 1,
+        bounds: [0, 1],
+        beside: 1,
+      },
+      words: { food: 'food', no: 'no', fish: 'fish' },
+      say: { bridge: '', food: '', machine: '', home: '', broke: '' },
+      bridge: {
+        lever: 'switch',
+        verb: 'kick',
+        link: 'river',
+        offset: 0,
+        cold: { chill: 0.5 },
+      },
+      feed: {
+        hungry: { above: levels, weak: { above: levels, health: 0 } },
+        verb: 'munch',
+        meaning: 'food',
+        teach: 0,
+        nearby: { within: 0, fresh: { is: 'fresh' } },
+        lead: { everyMs: 0, ms: 0, strength: 0 },
+        machine: { type: 'ball', verb: 'kick', offset: 0 },
+        buy: { price: 0, spawn: { kind: 'spawn', type: 'ball' } },
+        drop: 0,
+        brokeEveryMs: 0,
+        bond: {},
+      },
+      shelter: {
+        types: ['river'],
+        sound: { is: 'bridge' },
+        within: 0,
+        when: {
+          above: levels,
+          storm: levels,
+          weak: { above: levels, health: 0 },
+        },
+        bias: { verb: 'kick', ms: 0, strength: 0 },
+        meaning: 'shelter',
+        teach: 0,
+        escortMs: 0,
+        bond: {},
+      },
+      idle: { range: 0, ms: [0, 0] },
+      naming: { within: 0, every: [0, 0], strength: 0, names: 0, player: 0 },
+      warning: {
+        refuse: 'no',
+        strength: 0,
+        opinion: 0,
+        zones: { everyMs: 0, within: 0, bank: 0 },
+        hazards: { types: [], everyMs: 0, within: 0, below: 0 },
+      },
+    };
+    const create = () =>
+      createRegistry({
+        types: [
+          ball,
+          river,
+          {
+            ...ball,
+            id: 'tock',
+            category: 'robot',
+            state: z.object({ ...plannerShape, dock: z.string().default('') }),
+            planner,
+          },
+        ],
+        needs: ['hunger'],
+        meanings: ['ball', 'food', 'no', 'shelter'],
+        verbs: ['kick'],
+      });
+    for (const problem of [
+      'type "tock" planner needs state field dock',
+      'type "tock" planner uses unknown type "switch"',
+      'type "tock" planner uses unknown need "chill"',
+      'type "tock" planner has a word for unknown meaning "fish"',
+      'type "tock" planner has no word for meaning "shelter"',
+      'type "tock" planner uses unknown verb "munch"',
     ]) {
       expect(create).toThrow(problem);
     }

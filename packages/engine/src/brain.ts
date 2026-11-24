@@ -989,6 +989,51 @@ export function intend(
   ]);
 }
 
+/**
+ * Another entity presses `verb` on the mind: a bias that lasts `ms`, and it
+ * wakes and drops what it was doing.
+ */
+export function urge(
+  world: World,
+  registry: Registry,
+  id: EntityId,
+  bias: {
+    readonly verb: VerbId;
+    readonly target?: EntityId;
+    readonly ms: number;
+    readonly strength: number;
+  },
+): World {
+  const self = selfOf(world, registry, id);
+  if (self === null || !mindOf(world, id).alive) return world;
+  const now = world.clock.simTime;
+  world = addBiases(world, self, () => true, [
+    {
+      verb: bias.verb,
+      ...(bias.target !== undefined && { target: bias.target }),
+      until: now + bias.ms,
+      strength: bias.strength,
+    },
+  ]);
+  const { act } = mindOf(world, id);
+  return withMind(world, self, {
+    asleep: false,
+    act: act && { ...act, until: now },
+  });
+}
+
+/** Another entity changes what the mind thinks of `type`. */
+export function adjustOpinion(
+  world: World,
+  registry: Registry,
+  id: EntityId,
+  type: TypeId,
+  delta: number,
+): World {
+  const self = selfOf(world, registry, id);
+  return self === null ? world : changeOpinion(world, self, type, delta);
+}
+
 /** Replaces the mind's wishes, each a bias that lasts until it is done or expires. */
 export function wish(
   world: World,

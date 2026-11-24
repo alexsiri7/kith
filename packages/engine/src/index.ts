@@ -8,6 +8,7 @@ export * from './interact.js';
 export * from './language.js';
 export * from './lifecycle.js';
 export * from './mind.js';
+export * from './planner.js';
 export * from './registry.js';
 export * from './relationship.js';
 export * from './rng.js';

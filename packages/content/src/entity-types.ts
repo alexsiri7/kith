@@ -3,6 +3,7 @@ import {
   GARDEN_TIME_SCALE,
   languageShape,
   mindShape,
+  plannerShape,
   socialShape,
   type AffordanceDef,
   type EntityType,
@@ -11,7 +12,12 @@ import {
 } from '@kith/engine';
 import { z } from 'zod';
 import { BOARD_WORDS } from './meanings.js';
-import { KITH_LANGUAGE, KITH_MIND, KITH_SOCIAL } from './tunables.js';
+import {
+  KITH_LANGUAGE,
+  KITH_MIND,
+  KITH_SOCIAL,
+  TOCK_PLANNER,
+} from './tunables.js';
 
 // Body sizes and salience are placeholders until art (#17) tunes them; the
 // brain does not weigh salience yet.
@@ -45,6 +51,9 @@ const rots: LifecycleDef = [
 
 /** The prototype's tree, where a garden's `shade` stands. */
 export const TREE_X = 380;
+
+/** The prototype's dock, where Tock potters and buys. */
+export const DOCK_X = 700;
 
 /** The prototype's mushroom spots, as offsets from the shade at the tree. */
 export const SHADY_SPOTS = [320, 450, 1950, 2160, 1420].map((x) => x - TREE_X);
@@ -302,10 +311,15 @@ export const ENTITY_TYPES: readonly EntityType[] = [
     id: 'tock',
     category: 'robot',
     meaning: 'robot',
-    state: z.object({ name: z.string().default('Tock') }),
+    state: z.object({
+      ...plannerShape,
+      name: z.string().default('Tock'),
+      dock: z.number().default(DOCK_X),
+    }),
     body: { w: 26, h: 36 },
     perception: { salience: 0.6, moving: true },
     affordances: [],
+    planner: TOCK_PLANNER,
     sprite: 'tock',
   },
   item('toy', 'ball', 'ball', { w: 16, h: 16, ...handheld }, 0.7),
