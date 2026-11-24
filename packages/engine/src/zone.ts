@@ -45,6 +45,13 @@ export function zonesOf(world: World, registry: Registry): Zone[] {
   return zones;
 }
 
+/** Impassable zones whose current takes the loose things in them. */
+export function currentsOf(world: World, registry: Registry): Zone[] {
+  return zonesOf(world, registry).filter(
+    (zone) => zone.current !== undefined && !zone.passable,
+  );
+}
+
 export function sideOf(zone: Zone, x: number): -1 | 0 | 1 {
   return x < zone.lo ? -1 : x > zone.hi ? 1 : 0;
 }
@@ -76,9 +83,7 @@ export function zoneCurrents(
   registry: Registry,
   dtMs: number,
 ): World {
-  const zones = zonesOf(world, registry).filter(
-    (zone) => zone.current !== undefined && !zone.passable,
-  );
+  const zones = currentsOf(world, registry);
   if (zones.length === 0) return world;
   let entities: Record<EntityId, Entity> | undefined;
   const change = (id: EntityId, entity: Entity | undefined) => {

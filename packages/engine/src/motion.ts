@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { Entity } from './entity.js';
 import type { Registry } from './registry.js';
 import { withEntity, type EntityId, type World } from './world.js';
-import { sideOf, zonesOf } from './zone.js';
+import { currentsOf, sideOf, type Zone } from './zone.js';
 
 /**
  * How a kicked body flies, bounces and rolls to rest. Distances are px,
@@ -167,7 +167,7 @@ export function moveBodies(
   registry: Registry,
   dtMs: number,
 ): World {
-  let zones: ReturnType<typeof zonesOf> | undefined;
+  let zones: Zone[] | undefined;
   let next = world;
   for (const entity of Object.values(world.entities)) {
     const def = registry.types.get(entity.type)?.body.motion;
@@ -179,9 +179,7 @@ export function moveBodies(
     ) {
       continue;
     }
-    zones ??= zonesOf(world, registry).filter(
-      (zone) => zone.current !== undefined && !zone.passable,
-    );
+    zones ??= currentsOf(world, registry);
     let { x } = entity;
     let motion = motionOf(entity);
     for (let left = dtMs; left > 0 && moving(motion); left -= MOTION_STEP_MS) {
