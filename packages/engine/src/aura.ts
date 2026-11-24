@@ -18,9 +18,12 @@ export interface AuraDef {
   readonly when?: Predicate;
   /**
    * Scales each need's `awake` and `asleep` drift, as `genome` and `stage`
-   * do; the rates while the player watches are left alone.
+   * do, and how fast it follows the weather's exposure; the rates while the
+   * player watches are left alone.
    */
   readonly drift?: Levels;
+  /** Scales what the weather exposes each need to, as a roof does. */
+  readonly exposure?: Levels;
   /** Added per game hour to each need of awake minds in reach. */
   readonly relief?: Levels;
 }
@@ -35,6 +38,7 @@ export function auraProblems(
   if (!(aura.within >= 0)) problems.push('aura reaches a negative distance');
   const needs = [
     ...Object.keys(aura.drift ?? {}),
+    ...Object.keys(aura.exposure ?? {}),
     ...Object.keys(aura.relief ?? {}),
   ];
   for (const need of new Set(needs)) {
@@ -44,6 +48,9 @@ export function auraProblems(
   }
   if (!Object.values(aura.drift ?? {}).every((factor) => factor >= 0)) {
     problems.push('aura scales a drift by a negative factor');
+  }
+  if (!Object.values(aura.exposure ?? {}).every((factor) => factor >= 0)) {
+    problems.push('aura scales an exposure by a negative factor');
   }
   const when = aura.when === undefined ? [] : [aura.when];
   for (const problem of conditionProblems(when, [], defaults, known)) {

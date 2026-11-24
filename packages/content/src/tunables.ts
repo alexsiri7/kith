@@ -32,9 +32,14 @@ export const KITH_MIND: MindDef = {
       asleep: 0.03,
       genome: { trait: 'hardiness', base: 1.2, per: -0.4 },
     },
-    // Exposure to the weather waits on engine parity (#16); until then cold
-    // eases to 0.
-    cold: { awake: 0, asleep: 0, ease: 0.6 },
+    // Out in the weather a Kith grows as cold as it is below 10 °C, the
+    // hardier the less; a shelter's aura keeps the weather off.
+    cold: {
+      awake: 0,
+      asleep: 0,
+      genome: { trait: 'hardiness', base: 1.15, per: -0.3 },
+      exposure: { below: 10, range: 14, rain: 0.2, storm: 0.2, perHour: 0.6 },
+    },
     tired: { awake: 0.05, asleep: -0.14 },
     bored: { awake: 0.1, asleep: 0 },
     lonely: {

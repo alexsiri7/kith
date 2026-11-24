@@ -18,6 +18,7 @@ import { mindShape, type Mind, type MindDef } from './mind.js';
 import { createRegistry } from './registry.js';
 import { step, type Presence, type StepContext } from './step.js';
 import type { Target } from './target.js';
+import { weatherAt, type Weather } from './weather.js';
 import { createWorld, type World } from './world.js';
 
 const HOUR = 3_600_000;
@@ -848,6 +849,107 @@ describe('auras', () => {
     ]) {
       expect(create).toThrow(problem);
     }
+  });
+});
+
+describe('weather', () => {
+  const chilly: EntityType = {
+    ...kith,
+    state: z.object({
+      ...mindShape,
+      needs: mindShape.needs.default({ ...needs({}), cold: 0 }),
+    }),
+    mind: {
+      ...mind,
+      needs: {
+        ...mind.needs,
+        cold: {
+          awake: 0,
+          asleep: 0,
+          genome: { trait: 'hardiness', base: 1.5, per: -1 },
+          exposure: { below: 10, range: 14, rain: 0.2, storm: 0.2, perHour: 1 },
+        },
+      },
+    },
+  };
+  const roof: EntityType = {
+    ...thing('roof', 'structure', []),
+    aura: { within: 50, drift: { cold: 4 }, exposure: { cold: 0 } },
+  };
+  const weatherRegistry = createRegistry({
+    types: [chilly, roof],
+    needs: ['hunger', 'bored', 'lonely', 'fear', 'tired', 'cold'],
+    meanings: [],
+    verbs: ['eat', 'poke'],
+  });
+  /** The first hour of seed 7's weather for which `holds` is true. */
+  const hourWhen = (holds: (weather: Weather) => boolean) => {
+    for (let t = 0; ; t += HOUR) if (holds(weatherAt(7, t))) return t;
+  };
+  const freezing = hourWhen((w) => w.temp <= -4 && !w.rain && !w.storm);
+  const warm = hourWhen((w) => w.temp >= 10 && !w.rain && !w.storm);
+  const cold = (simTime: number, ...inits: EntityInit[]) => {
+    const entities = [
+      {
+        id: 'pip',
+        type: 'kith',
+        x: 1000,
+        state: { asleep: true, needs: { ...needs({ tired: 0.5 }), cold: 0.2 } },
+      },
+      ...inits,
+    ].map((init) => createEntity(weatherRegistry, init));
+    const world: World = {
+      ...createWorld(7),
+      clock: { ...createWorld(7).clock, simTime },
+      entities: Object.fromEntries(entities.map((e) => [e.id, e])),
+    };
+    const later = think(world, weatherRegistry, away, 'pip', HOUR / 10).world;
+    return mindOf(later, 'pip').needs.cold;
+  };
+
+  it('draws an exposed need toward how far below its level the weather is', () => {
+    // A tenth of the way an hour from 0.2 toward 1 below -4 °C, and toward 0
+    // above 10 °C, for a Kith whose hardiness of 0.5 leaves it as exposed.
+    expect(cold(freezing)).toBeCloseTo(0.2 + 0.08);
+    expect(cold(warm)).toBeCloseTo(0.2 - 0.02);
+  });
+
+  it('is kept off by an aura that shelters from it, at the aura’s pace', () => {
+    const under = { id: 'roof', type: 'roof', x: 1040 };
+    expect(cold(freezing, under)).toBeCloseTo(0.2 - 0.08);
+    expect(cold(freezing, { ...under, x: 1060 })).toBeCloseTo(0.2 + 0.08);
+  });
+
+  it('must expose over a positive range, and be sheltered by sound factors', () => {
+    const create = (exposure: number, range: number) => () =>
+      createRegistry({
+        types: [
+          {
+            ...chilly,
+            mind: {
+              ...chilly.mind!,
+              needs: {
+                ...chilly.mind!.needs,
+                cold: {
+                  ...chilly.mind!.needs.cold!,
+                  exposure: { below: 10, range, rain: 0, storm: 0, perHour: 1 },
+                },
+              },
+            },
+          },
+          { ...roof, aura: { within: 50, exposure: { cold: exposure } } },
+        ],
+        needs: ['hunger', 'bored', 'lonely', 'fear', 'tired', 'cold'],
+        meanings: [],
+        verbs: ['eat', 'poke'],
+      });
+    expect(create(0, 14)).not.toThrow();
+    expect(create(0, 0)).toThrow(
+      'type "kith" mind exposes need "cold" over a range that is not positive',
+    );
+    expect(create(-1, 14)).toThrow(
+      'type "roof" aura scales an exposure by a negative factor',
+    );
   });
 });
 

@@ -25,6 +25,7 @@ import type { Social } from './relationship.js';
 import { nextFloat } from './rng.js';
 import type { Presence, StepResult } from './step.js';
 import type { Target } from './target.js';
+import { weatherAt } from './weather.js';
 import { withEntity, type EntityId, type World } from './world.js';
 import { crossings, enters, sideOf, zonesOf, type Zone } from './zone.js';
 
@@ -811,8 +812,8 @@ function pursue(
 }
 
 /**
- * Needs and health drift with time, as auras that reach the mind scale and
- * relieve them; health running out kills.
+ * Needs and health drift with time and the weather, as auras that reach the
+ * mind scale and relieve them; health running out kills.
  */
 function drift(
   world: World,
@@ -828,10 +829,17 @@ function drift(
   const auras = aurasReaching(world, self.registry, self.id).map(
     (reaching) => reaching.aura,
   );
+  const weather = weatherAt(world.seed, world.clock.simTime);
   const needs: Record<string, number> = { ...mind.needs };
   for (const [need, d] of Object.entries(def.needs)) {
     const level = needs[need];
     if (level === undefined) continue;
+    const trait =
+      d.genome === undefined
+        ? 1
+        : d.genome.base + d.genome.per * mind.genome[d.genome.trait];
+    let sped = 1;
+    for (const aura of auras) sped *= aura.drift?.[need] ?? 1;
     let rate: number;
     if (d.watched !== undefined && presence.watching) {
       const near =
@@ -841,17 +849,24 @@ function drift(
     } else {
       rate =
         (mind.asleep ? d.asleep : d.awake) *
-        (d.genome === undefined
-          ? 1
-          : d.genome.base + d.genome.per * mind.genome[d.genome.trait]) *
-        (d.stage?.[mind.stage] ?? 1);
-      for (const aura of auras) rate *= aura.drift?.[need] ?? 1;
+        trait *
+        (d.stage?.[mind.stage] ?? 1) *
+        sped;
     }
     if (!mind.asleep) {
       for (const aura of auras) rate += aura.relief?.[need] ?? 0;
     }
     let next = level + rate * hours;
-    if (d.ease !== undefined) next -= next * Math.min(1, d.ease * hours);
+    if (d.exposure !== undefined) {
+      const { below, range, rain, storm, perHour } = d.exposure;
+      let exposed =
+        clamp((below - weather.temp) / range) +
+        (weather.rain ? rain : 0) +
+        (weather.storm ? storm : 0);
+      for (const aura of auras) exposed *= aura.exposure?.[need] ?? 1;
+      next +=
+        (clamp(exposed * trait) - next) * Math.min(1, perHour * sped * hours);
+    }
     needs[need] = clamp(next);
   }
   const { harm, heal } = def.health;

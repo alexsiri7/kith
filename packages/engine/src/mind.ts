@@ -38,7 +38,7 @@ export interface NeedDrift {
     /** How close the hand must be, in px, to count as near. */
     readonly within: number;
   };
-  /** Scales `awake` and `asleep` by `base + per × genome[trait]`. */
+  /** Scales `awake`, `asleep` and `exposure` by `base + per × genome[trait]`. */
   readonly genome?: {
     readonly trait: Trait;
     readonly base: number;
@@ -46,8 +46,18 @@ export interface NeedDrift {
   };
   /** Scales `awake` and `asleep` by stage; stages left out keep 1. */
   readonly stage?: Readonly<Record<string, number>>;
-  /** The fraction of the way to 0 the need eases each hour. */
-  readonly ease?: number;
+  /**
+   * Draws the need toward what the weather exposes it to, `perHour` of the
+   * way an hour: `(below - temp) / range` in [0, 1], plus `rain` and `storm`
+   * while they last, clamped to [0, 1].
+   */
+  readonly exposure?: {
+    readonly below: number;
+    readonly range: number;
+    readonly rain: number;
+    readonly storm: number;
+    readonly perHour: number;
+  };
 }
 
 export interface MindDef {
@@ -324,6 +334,13 @@ export function mindProblems(
       if (!(need in state.data.needs)) {
         problems.push(`mind drifts need "${need}", which its state lacks`);
       }
+    }
+  }
+  for (const [need, d] of Object.entries(def.needs)) {
+    if (d.exposure !== undefined && !(d.exposure.range > 0)) {
+      problems.push(
+        `mind exposes need "${need}" over a range that is not positive`,
+      );
     }
   }
   const activities: ReadonlySet<string> = new Set(ACTIVITIES);

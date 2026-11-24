@@ -832,8 +832,13 @@ export const ENTITY_TYPES: readonly EntityType[] = [
     body: { w: 60, h: 50 },
     perception: { salience: 0.7 },
     affordances: [restInShelter],
-    // Fear eases twice as fast within a sound shelter.
-    aura: { within: 55, when: sound, drift: { fear: 2 } },
+    // Within a sound shelter the weather is kept off, a Kith warms four
+    // times as fast as it would cool outside, and fear eases twice as fast.
+    aura: {
+      within: 55,
+      when: sound,
+      drift: { fear: 2, cold: 4 },
+      exposure: { cold: 0 },
     // Storms wear it down, and it mends itself slowly, as in the prototype.
     lifecycle: [
       {
