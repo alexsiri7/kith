@@ -1,4 +1,5 @@
 import {
+  critterShape,
   GAME_DAY_MS,
   GARDEN_TIME_SCALE,
   languageShape,
@@ -7,6 +8,7 @@ import {
   plannerShape,
   socialShape,
   type AffordanceDef,
+  type CritterDef,
   type Effect,
   type EntityType,
   type Expr,
@@ -362,6 +364,51 @@ const keepCompany: AffordanceDef = {
   outcomes: [{ effects: [], valence: 0 }],
 };
 
+/** Chasing a critter relieves boredom while it lasts, wherever it runs to. */
+const chase = (available: Predicate): AffordanceDef => ({
+  verb: 'chase',
+  actors: ['kith'],
+  approach: 'follow',
+  available,
+  duration: [10_000 * REAL, 20_000 * REAL],
+  continuous: [{ kind: 'need', need: 'bored', delta: -1.1 / 3600 }],
+  outcomes: [{ effects: [], valence: 0.02 }],
+});
+
+/**
+ * The prototype's squirrel, its numbers turned from real into game time: it
+ * potters near its tree, runs up it from a Kith chasing it and stays up a
+ * while, and spends the night up there.
+ */
+const SQUIRREL: CritterDef = {
+  home: 'tree',
+  bounds: [150, 1100],
+  wander: { range: 210, speed: 45 / REAL, everyMs: 8_000 * REAL },
+  flee: {
+    chasedWithin: 90,
+    speed: 150 / REAL,
+    to: 'home',
+    distance: 120,
+    ms: 20_000 * REAL,
+    hideMs: 25_000 * REAL,
+  },
+  hideWhen: { weather: 'night' },
+};
+
+/** The prototype's butterflies: out on dry days, darting from any Kith near. */
+const BUTTERFLY: CritterDef = {
+  bounds: [40, 2360],
+  wander: { range: 120, speed: 25 / REAL, everyMs: 4_000 * REAL },
+  flee: {
+    nearWithin: 35,
+    speed: 90 / REAL,
+    to: 'away',
+    distance: 100,
+    ms: 3_000 * REAL,
+  },
+  hideWhen: { any: [{ weather: 'night' }, { weather: 'rain' }] },
+};
+
 const mushroomSpot = {
   offsets: SHADY_SPOTS,
   spread: 25,
@@ -484,7 +531,14 @@ export const ENTITY_TYPES: readonly EntityType[] = [
     0.6,
     eatWhole(0.3),
   ),
-  item('food', 'mushroom-brown', 'mushroom', { w: 12, h: 12 }, 0.4),
+  item(
+    'food',
+    'mushroom-brown',
+    'mushroom',
+    { w: 12, h: 12 },
+    0.4,
+    eatWhole(0.2),
+  ),
   item('food', 'mushroom-red', 'mushroom', { w: 12, h: 12 }, 0.5, {
     state: foodState,
     affordances: [eatRedMushroom],
@@ -544,6 +598,12 @@ export const ENTITY_TYPES: readonly EntityType[] = [
         everyMs: 6 * HOUR_MS,
         when: { gt: [{ weather: 'temp' }, 6] },
         effects: [{ kind: 'incState', field: 'honey', by: 1, range: [0, 2] }],
+      },
+      {
+        perHour: true,
+        effects: [
+          { kind: 'incState', field: 'anger', by: -0.3, range: [0, 1] },
+        ],
       },
     ],
     sprite: 'beehive',
@@ -711,6 +771,51 @@ export const ENTITY_TYPES: readonly EntityType[] = [
       },
     ],
     sprite: 'shelter',
+  },
+  {
+    id: 'tree',
+    category: 'plant',
+    meaning: 'tree',
+    state: z.object({}),
+    body: { w: 60, h: 120 },
+    perception: { salience: 0.7 },
+    affordances: [],
+    sprite: 'tree',
+  },
+  {
+    // The flowers on the hill.
+    id: 'flowers',
+    category: 'plant',
+    meaning: 'flower',
+    state: z.object({}),
+    body: { w: 40, h: 16 },
+    perception: { salience: 0.5 },
+    affordances: [],
+    sprite: 'flowers',
+  },
+  {
+    id: 'squirrel',
+    category: 'critter',
+    meaning: 'squirrel',
+    state: z.object(critterShape),
+    body: { w: 18, h: 16 },
+    perception: { salience: 0.6, moving: true },
+    // Kith leave it be at night, as in the prototype; a Kith already after it
+    // keeps at it at the foot of the tree while it is up there.
+    affordances: [chase({ not: { weather: 'night' } })],
+    critter: SQUIRREL,
+    sprite: 'squirrel',
+  },
+  {
+    id: 'butterfly',
+    category: 'critter',
+    meaning: 'butterfly',
+    state: z.object(critterShape),
+    body: { w: 12, h: 10 },
+    perception: { salience: 0.5, moving: true },
+    affordances: [chase({ not: { is: 'hidden' } })],
+    critter: BUTTERFLY,
+    sprite: 'butterfly',
   },
   {
     // Where mushrooms come up: half a garden day apart while fewer than four

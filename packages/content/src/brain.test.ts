@@ -112,6 +112,65 @@ describe('a Kith’s brain on the garden’s content', { timeout: 60_000 }, () =
     expect(count(after.events, 'stung')).toBe(0);
   });
 
+  it('avoids the cactus once it has been pricked', () => {
+    const start = garden(
+      600,
+      { needs: bored },
+      { id: 'cactus', type: 'cactus', x: 1000 },
+    );
+    const pricked = runUntil(
+      start,
+      (_, world) =>
+        (mindOf(world, 'pip').opinions.cactus ?? 0) <
+        KITH_MIND.attention.avoidBelow,
+      12 * 60 * MINUTE,
+    );
+    expect(count(pricked.events, 'pricked')).toBeGreaterThan(0);
+    expect(attend(pricked.world, registry, 'pip')).toEqual([]);
+
+    const after = runUntil(
+      pricked.world,
+      (events, world) =>
+        goingFor(world, 'cactus') || count(events, 'pricked') > 0,
+      6 * 60 * MINUTE,
+    );
+    expect(goingFor(after.world, 'cactus')).toBe(false);
+    expect(count(after.events, 'pricked')).toBe(0);
+  });
+
+  it('avoids red mushrooms once one has made it sick', () => {
+    const hungry = { ...bored, hunger: 0.8, bored: 0.1 };
+    const start = garden(
+      600,
+      { needs: hungry },
+      { id: 'red', type: 'mushroom-red', x: 1000 },
+    );
+    const sick = runUntil(start, (e) => count(e, 'sick') > 0, 6 * 60 * MINUTE);
+    expect(count(sick.events, 'sick')).toBe(1);
+    const opinion = mindOf(sick.world, 'pip').opinions['mushroom-red']!;
+    expect(opinion).toBeLessThan(KITH_MIND.attention.avoidBelow);
+
+    const pip = sick.world.entities.pip!;
+    const offered = garden(
+      600,
+      { ...(pip.state as object), needs: hungry },
+      { id: 'red2', type: 'mushroom-red', x: 1000 },
+      { id: 'brown', type: 'mushroom-brown', x: 800 },
+    );
+    const ate = runUntil(
+      { ...offered, clock: sick.world.clock },
+      (events) => count(events, 'ate') > 0,
+      6 * 60 * MINUTE,
+    );
+    expect(ate.events).toContainEqual({
+      type: 'ate',
+      actor: 'pip',
+      target: 'brown',
+    });
+    expect(ate.world.entities.red2).toBeDefined();
+    expect(count(ate.events, 'sick')).toBe(0);
+  });
+
   it('stops at the river bank once it has fallen in twice', () => {
     const start = garden(
       600,

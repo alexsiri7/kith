@@ -92,6 +92,20 @@ describe('ecology', () => {
     );
   });
 
+  it('calms angry bees by 0.3 an hour, down to none', () => {
+    const world = garden(0, {
+      id: 'h',
+      type: 'beehive',
+      x: 0,
+      state: { anger: 0.9 },
+    });
+    const calmer = step(world, HOUR_MS, [], away).world;
+    expect(stateOf(calmer, 'h')?.anger).toBeCloseTo(0.6);
+    expect(
+      stateOf(catchUp(world, registry, 4 * HOUR_MS).world, 'h')?.anger,
+    ).toBe(0);
+  });
+
   it('brings up brown and red mushrooms in the shade, four at most', () => {
     let world = garden(0, { id: 'shade', type: 'shade', x: TREE_X });
     const seen = new Set<string>();
