@@ -92,6 +92,19 @@ function run(
 const critterOf = (world: World, id: string) =>
   world.entities[id]!.state as Critter;
 
+/** Whether a Kith takes up chasing `id` within `ms`. */
+function chases(world: World, id: string, ms: number): boolean {
+  let chased = false;
+  run(world, ms, (w) => {
+    const { act } = mindOf(w, 'pip');
+    const target = act?.target;
+    chased =
+      act?.verb === 'chase' && target?.kind === 'entity' && target.id === id;
+    return chased;
+  });
+  return chased;
+}
+
 describe('the squirrel', { timeout: 60_000 }, () => {
   it('runs up its tree from a Kith that chases it', () => {
     const start = garden(
@@ -123,6 +136,16 @@ describe('the squirrel', { timeout: 60_000 }, () => {
     expect(critterOf(later, 'squirrel').hidden).toBe(true);
     expect(later.entities.squirrel!.x).toBe(TREE_X);
   });
+
+  it('is left be at night, even by a bored Kith', () => {
+    const start = garden(
+      night,
+      { needs: bored },
+      { id: 'tree', type: 'tree', x: TREE_X },
+      { id: 'squirrel', type: 'squirrel', x: 600 },
+    );
+    expect(chases(start, 'squirrel', HOUR)).toBe(false);
+  });
 });
 
 describe('butterflies', () => {
@@ -143,6 +166,15 @@ describe('butterflies', () => {
       expect(critterOf(hid, 'b1').hidden).toBe(true);
       expect(critterOf(hid, 'b2').hidden).toBe(true);
     }
+  });
+
+  it('are left be while hidden, even by a bored Kith', () => {
+    const start = garden(
+      rain,
+      { needs: bored },
+      { id: 'b1', type: 'butterfly', x: 1500 },
+    );
+    expect(chases(start, 'b1', HOUR)).toBe(false);
   });
 
   it('dart away from a Kith that comes near', () => {
