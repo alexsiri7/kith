@@ -2,6 +2,7 @@ import {
   GARDEN_TIME_SCALE,
   type LanguageDef,
   type MindDef,
+  type PlannerDef,
   type SocialDef,
 } from '@kith/engine';
 
@@ -339,5 +340,106 @@ export const KITH_SOCIAL: SocialDef = {
     needs: { lonely: 0.3, fear: 0.2 },
     perAffection: { lonely: 0.5 },
     belief: { about: 'night', feel: -0.3 },
+  },
+};
+
+/**
+ * How Tock looks after the Kith: the prototype's robot rules, in its order.
+ * The lead's `eat` and the guide's `rest-in` biases take effect once food and
+ * shelters afford those verbs (#14).
+ */
+export const TOCK_PLANNER: PlannerDef = {
+  looksAfter: 'kith',
+  movement: {
+    busy: 75 / REAL,
+    idle: 30 / REAL,
+    arriveWithin: 10,
+    bounds: [40, 2360],
+    beside: 34,
+  },
+  words: {
+    bees: 'bees',
+    cactus: 'cactus',
+    squirrel: 'squirrel',
+    mushroom: 'mushroom',
+    food: 'food',
+    shelter: 'home',
+    water: 'water',
+    ball: 'ball',
+    doll: 'doll',
+    toy: 'toy',
+    music: 'music',
+    machine: 'machine',
+    flower: 'flower',
+    no: 'no',
+  },
+  say: {
+    bridge: 'bridge!',
+    food: 'food!',
+    machine: 'machine.',
+    home: 'home!',
+    broke: 'no coins…',
+  },
+  bridge: {
+    lever: 'lever',
+    verb: 'use',
+    link: 'river',
+    offset: 20,
+    cold: { cold: 0.5 },
+  },
+  feed: {
+    hungry: {
+      above: { hunger: 0.8 },
+      weak: { above: { hunger: 0.6 }, health: 0.5 },
+    },
+    verb: 'eat',
+    meaning: 'food',
+    teach: 0.3,
+    nearby: { within: 120, fresh: { not: { is: 'rotten' } } },
+    lead: { everyMs: 8 * 60_000 * REAL, ms: 5 * 60_000 * REAL, strength: 1.6 },
+    machine: { type: 'food-machine', verb: 'use', offset: 26 },
+    // A seed cake, for the prototype's TOCK_CAKE coins.
+    buy: {
+      price: 10,
+      spawn: { kind: 'spawn', type: 'cake', computed: { born: 'now' } },
+    },
+    drop: 18,
+    brokeEveryMs: 2 * HOUR_MS * REAL,
+    bond: { trust: 0.03, affection: 0.02 },
+  },
+  shelter: {
+    types: ['shelter'],
+    sound: { not: { is: 'damaged' } },
+    within: 55,
+    when: {
+      above: { cold: 0.6 },
+      storm: { fear: 0.4 },
+      weak: { above: { cold: 0.35 }, health: 0.5 },
+    },
+    bias: { verb: 'rest-in', ms: 10 * 60_000 * REAL, strength: 2 },
+    meaning: 'shelter',
+    teach: 0.3,
+    escortMs: 5 * 60_000 * REAL,
+    bond: { trust: 0.02 },
+  },
+  idle: { range: 300, ms: [20_000 * REAL, 50_000 * REAL] },
+  naming: {
+    within: 160,
+    every: [45_000 * REAL, 90_000 * REAL],
+    strength: 0.25,
+    names: 0.2,
+    player: 0.5,
+  },
+  warning: {
+    refuse: 'no',
+    strength: 0.3,
+    opinion: -0.12,
+    zones: { everyMs: 60_000 * REAL, within: 600, bank: 80 },
+    hazards: {
+      types: ['beehive', 'cactus', 'mushroom-red'],
+      everyMs: 90_000 * REAL,
+      within: 450,
+      below: -0.4,
+    },
   },
 };
