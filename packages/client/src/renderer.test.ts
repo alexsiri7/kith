@@ -132,9 +132,10 @@ describe('the renderer', () => {
     }
   });
 
-  it('draws what Kith and Tock say', () => {
+  it('draws what Kith and Tock say, under what floats up', () => {
     const world = garden();
     const shown = new Presentation();
+    shown.floatUp('“sun”', 300, GROUND - 150, '#6fbf93', 1_000);
     shown.observe(
       world,
       registry,
@@ -148,6 +149,9 @@ describe('the renderer', () => {
     const log = drawn(world, 0, shown);
     expect(log.some((line) => line.startsWith('fillText(ba mi'))).toBe(true);
     expect(log.some((line) => line.startsWith('fillText(Hello'))).toBe(true);
+    const at = (text: string) =>
+      log.findIndex((line) => line.startsWith(`fillText(${text}`));
+    expect(at('“sun”')).toBeGreaterThan(at('ba mi'));
   });
 });
 

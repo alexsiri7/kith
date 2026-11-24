@@ -25,7 +25,6 @@ export function drawWorldOverlays(
   ring: PointingRing | null,
 ): void {
   drawAttention(g, scene);
-  drawFx(g, shown, scene.t);
   if (ring !== null) drawRing(g, ring, scene.t);
   for (const [id, bubble] of shown.bubbles) {
     const who = scene.world.entities[id];
@@ -51,6 +50,7 @@ export function drawWorldOverlays(
     const top = GROUND - 110 * kithScale(who) - (speaking ? 84 : 44);
     think(g, cameraX, who.x, top, thought.pictures.join(' '));
   }
+  drawFx(g, shown, scene.t);
 }
 
 /** The pointing ring when it is in the sky, in view coordinates. */

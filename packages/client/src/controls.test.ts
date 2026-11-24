@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { camera, centredOn, type Camera } from './camera.js';
 import { Controls } from './controls.js';
 import { garden } from './gallery.js';
+import { MINIMAP } from './minimap.js';
 import { Presentation } from './presentation.js';
 import { sceneOf } from './renderer.js';
 import { skyOrb } from './sky.js';
@@ -153,6 +154,21 @@ describe('dragging', () => {
     expect(hand.shown.held).toBeNull();
   });
 
+  it('keeps the hand on what it drags when the pointer leaves the view', () => {
+    const hand = player(760);
+    hand.down(760, GROUND - 7);
+    hand.move(780, GROUND - 40);
+    hand.controls.leave();
+    expect(hand.controls.handX(hand.m().now, hand.cam())).toBe(780);
+    hand.move(800, GROUND - 40);
+    hand.up();
+    expect(hand.controls.take().at(-1)).toEqual({
+      type: 'place',
+      entity: 'cake',
+      x: 800,
+    });
+  });
+
   it('throws a ball flung fast, and drops one let go slowly', () => {
     const fling = player(640);
     fling.down(640, GROUND - 11);
@@ -235,6 +251,15 @@ describe('pointing and talking', () => {
     hand.controls.settle(hand.m());
     expect(hand.shown.pointing?.target).toEqual(entity('Pip'));
     expect(hand.controls.take()).toEqual([point('tree'), point('Pip')]);
+  });
+
+  it('points at nothing while the mouse is over the minimap', () => {
+    const hand = player(380);
+    hand.move(hand.cam().x + MINIMAP.x + 20, MINIMAP.y + 4, 16, true);
+    hand.wait(1_000);
+    hand.controls.settle(hand.m());
+    expect(hand.controls.take()).toEqual([]);
+    expect(hand.shown.pointing).toBeNull();
   });
 
   it('ignores a touch moving with nothing pressed', () => {

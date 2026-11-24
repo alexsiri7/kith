@@ -14,6 +14,7 @@ import { hitTest, pointable, type Hit } from './hit.js';
 import { minimapWorldX } from './minimap.js';
 import { POINTING_MS, type Presentation } from './presentation.js';
 import { sceneOf } from './renderer.js';
+import { kithScale } from './sprites/kith.js';
 import { GROUND, VIEW_W, WORLD_W } from './view.js';
 
 /** What every input reads: the world as drawn, the camera, the screen, real ms now. */
@@ -165,7 +166,9 @@ export class Controls {
     this.hand = { x, at: m.now };
     const press = this.press;
     if (press === null) {
-      if (mouse) this.hoverOver(m, this.hitAt(m, p));
+      if (mouse && minimapWorldX(p.x, p.y) === null) {
+        this.hoverOver(m, this.hitAt(m, p));
+      }
       return m.cam;
     }
     const dt = Math.max(1, m.now - press.lastAt);
@@ -238,7 +241,8 @@ export class Controls {
     });
     const kith = m.world.selectedKith && m.world.entities[m.world.selectedKith];
     if (kith) {
-      m.shown.floatUp(`“${said}”`, kith.x + 10, GROUND - 100, '#6fbf93', m.now);
+      const aboveThought = GROUND - 110 * kithScale(kith) - 92;
+      m.shown.floatUp(`“${said}”`, kith.x + 10, aboveThought, '#6fbf93', m.now);
     }
   }
 
