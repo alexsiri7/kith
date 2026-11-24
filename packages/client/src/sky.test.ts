@@ -33,6 +33,9 @@ describe('the sky', () => {
     expect(skyColour(at(8, { rain: true }))).toBe(
       mix(mix('#e8b08a', '#a9cfe0', 0.5), '#8a95a0', 0.4),
     );
+    const stormy = mix(mix('#e8b08a', '#a9cfe0', 0.5), '#4a525e', 0.65);
+    expect(skyColour(at(8, { storm: true }))).toBe(stormy);
+    expect(skyColour(at(8, { storm: true, rain: true }))).toBe(stormy);
   });
 
   it('arcs the sun by day and the moon by night, and hides them in the rain', () => {
