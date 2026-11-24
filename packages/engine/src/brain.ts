@@ -201,7 +201,8 @@ function wishedFor(
   );
 }
 
-function fears(mind: Mind, def: MindDef, type: TypeId): boolean {
+/** Whether the mind has come to fear hazard zones of `type`, and stops at their bank. */
+export function fears(mind: Mind, def: MindDef, type: TypeId): boolean {
   const { base, curiosity } = def.zoneFear;
   return (
     (mind.opinions[type] ?? 0) <= -(base + curiosity * mind.genome.curiosity)

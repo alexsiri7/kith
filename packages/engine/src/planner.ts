@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { Effect, KnownContent, Predicate } from './affordance.js';
-import { adjustOpinion, urge } from './brain.js';
+import { adjustOpinion, fears, urge } from './brain.js';
 import {
   formatIssues,
   type Category,
@@ -874,14 +874,6 @@ function warn(
   return world;
 }
 
-function fears(ward: Ward, type: TypeId): boolean {
-  const { base, curiosity } = ward.def.zoneFear;
-  return (
-    (ward.mind.opinions[type] ?? 0) <=
-    -(base + curiosity * ward.mind.genome.curiosity)
-  );
-}
-
 /** Warns one near a zone's bank, going across it unafraid. */
 function warnOffZones(
   world: World,
@@ -903,7 +895,7 @@ function warnOffZones(
       if (
         meaning === undefined ||
         !(meaning in def.words) ||
-        fears(ward, zone.type) ||
+        fears(ward.mind, ward.def, zone.type) ||
         Math.min(Math.abs(ward.x - zone.lo), Math.abs(ward.x - zone.hi)) >=
           bank ||
         sideOf(zone, act.tx) === sideOf(zone, ward.x)

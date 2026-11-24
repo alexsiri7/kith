@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { catchUp, DAY, newWorld } from './index.js';
-import { BALANCE } from './scenarios/balance.js';
+import { BALANCE, breaches } from './scenarios/balance.js';
 import { runScenario } from './scenarios/harness.js';
 import { legacySim } from './scenarios/legacy.js';
 
@@ -11,23 +11,7 @@ describe('the balance scenarios on legacy-sim', () => {
     // A synchronous test still fails once it runs past its timeout.
     it(name, { timeout: l.maxMs ?? 60_000 }, () => {
       const s = runScenario(legacySim, scenario);
-      const at = JSON.stringify(s);
-      if (l.maxDeaths !== undefined)
-        expect(s.deaths, at).toBeLessThanOrEqual(l.maxDeaths);
-      if (l.minTockSpent !== undefined)
-        expect(s.tockSpent, at).toBeGreaterThan(l.minTockSpent);
-      if (l.maxTockSpent !== undefined)
-        expect(s.tockSpent, at).toBeLessThan(l.maxTockSpent);
-      if (l.minRiverAvoiders !== undefined)
-        expect(s.riverAvoiders, at).toBeGreaterThanOrEqual(l.minRiverAvoiders);
-      if (l.maxResting !== undefined)
-        expect(s.activity.resting, at).toBeLessThan(l.maxResting);
-      if (l.minPlayingOrWishing !== undefined)
-        expect(s.activity.playing + s.activity.wishing, at).toBeGreaterThan(
-          l.minPlayingOrWishing,
-        );
-      if (l.minMeals !== undefined)
-        expect(s.meals, at).toBeGreaterThanOrEqual(l.minMeals);
+      expect(breaches(s, l), JSON.stringify(s)).toEqual([]);
     });
   }
 

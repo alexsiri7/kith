@@ -21,7 +21,7 @@ None of these changes a rule of the garden; the parity test pins everything else
 
 ## Balance scenarios
 
-`src/scenarios/balance.ts` holds the thresholds the garden must meet, on this port now and on the new engine later: the prototype's printed checks (`prototype/tests/test2.js`, `test5.js`, `test8.js`) as assertions. `runScenario` in `src/scenarios/harness.ts` runs a scenario on seeds 600–619 through a `ScenarioSim`, the adapter a simulation implements; `src/scenarios/legacy.ts` is this port's. It counts every logged event, where the prototype's scripts read the log, which keeps only its last 800 entries and so undercounts a big family's days.
+`src/scenarios/balance.ts` holds the thresholds the garden must meet, on this port and on the engine alike: the prototype's printed checks (`prototype/tests/test2.js`, `test5.js`, `test8.js`) as assertions. `runScenario` in `src/scenarios/harness.ts` runs a scenario on seeds 600–619 through a `ScenarioSim`, the adapter a simulation implements; `src/scenarios/legacy.ts` is this port's, and `tests/engine-sim.ts` (at the repository root) the engine's, run by `tests/engine-scenarios.test.ts` and, for the timed scenario, `tests/engine-scenarios.budget.test.ts`. The port's adapter counts every logged event, where the prototype's scripts read the log, which keeps only its last 800 entries and so undercounts a big family's days.
 
 On this port, per world:
 
@@ -33,3 +33,14 @@ On this port, per world:
 | 4 Kith, 3 days, 100 coins | 0/80   | 1328       | 331    | 19.5  | 10.1  | 133         |
 
 After 2 days alone all 20 Kith keep away from the river. In 40 minutes with the player's hand near, a Kith rests half the time, plays or follows its wishes 27% of it and eats 1.6 times. Catching up 7 days with 4 Kith takes about half a second.
+
+On the engine, per world:
+
+| Scenario                  | Deaths | Tock spent | Tock bought |
+| ------------------------- | ------ | ---------- | ----------- |
+| 1 Kith, 24h, 0 coins      | 0/20   | 5          | 0.5         |
+| 1 Kith, 3 days, 0 coins   | 0/20   | 17         | 1.7         |
+| 2 Kith, 3 days, 100 coins | 0/40   | 86         | 8.6         |
+| 4 Kith, 3 days, 100 coins | 8/80   | 671        | 67          |
+
+The 4-Kith deaths are hunger in gardens where Tock runs out of coins. The port's Tock never does: the prototype pays 20 coins whenever a Kith that has forgotten every word starts on a "first word" again, 360 times in seed 600's 4-Kith garden, and its 1328 coins of cake are bought with them. After 2 days alone all 20 Kith keep away from the river. In 40 minutes with the player's hand near, a Kith rests a third of the time, plays 39% of it and eats 1.1 times; nothing gives it wishes, which the port's adapter makes as the app did without Claude, so its play is all its own. Catching up 7 days with 4 Kith takes about 1.8 seconds.

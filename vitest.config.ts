@@ -3,7 +3,10 @@ import { configDefaults, defineConfig } from 'vitest/config';
 import { sourceCondition } from './source-condition.js';
 
 /** Timing budgets, run alone after every other test so nothing slows them. */
-const budgets = 'packages/*/src/**/*.budget.test.ts';
+const budgets = [
+  'packages/*/src/**/*.budget.test.ts',
+  'tests/**/*.budget.test.ts',
+];
 
 export default defineConfig({
   ssr: {
@@ -25,14 +28,14 @@ export default defineConfig({
         test: {
           name: 'tests',
           include: ['packages/*/src/**/*.test.ts', 'tests/**/*.test.ts'],
-          exclude: [...configDefaults.exclude, budgets],
+          exclude: [...configDefaults.exclude, ...budgets],
         },
       },
       {
         extends: true,
         test: {
           name: 'budgets',
-          include: [budgets],
+          include: budgets,
           sequence: { groupOrder: 1 },
         },
       },
