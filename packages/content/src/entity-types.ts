@@ -34,6 +34,8 @@ import {
 const foodState = z.object({
   born: z.number().default(0),
   rotten: z.boolean().default(false),
+  /** Until when a Kith that eats it was fed by hand: the prototype's `byHand`. */
+  byHandUntil: z.number().default(0),
 });
 
 const toyState = z.object({});
@@ -43,6 +45,12 @@ const handheld = { carryable: true, draggable: true } as const;
 const HOUR_MS = 3_600_000;
 /** The prototype counted these durations in real milliseconds. */
 const REAL = GARDEN_TIME_SCALE;
+
+/** Food the player puts down counts as fed by hand for 2 real minutes. */
+const handFedFood = {
+  ...handheld,
+  byHand: { field: 'byHandUntil', ms: 120_000 * REAL },
+} as const;
 
 /** The prototype's garden, 2400 px wide, where purchases land. */
 const GARDEN: readonly [number, number] = [0, 2400];
@@ -145,11 +153,22 @@ const eat = (
 
 const fresh: Predicate = { not: { is: 'rotten' } };
 
+// Eating food the player put down by hand warms the Kith to the player, by
+// the prototype's affection +0.03 and trust +0.02.
+const handFed: OutcomeDef = {
+  chance: { if: { gt: [{ state: 'byHandUntil' }, 'now'] }, then: 1, else: 0 },
+  effects: [{ kind: 'bond', deltas: { affection: 0.03, trust: 0.02 } }],
+  valence: 0,
+};
+
 /** Seed cake, berries and honey, with the prototype's FOOD values. */
-const eatWhole = (hunger: number, valence?: number) => ({
-  state: foodState,
-  affordances: [eat(hunger, fresh, { kind: 'remove' }, valence)],
-});
+const eatWhole = (hunger: number, valence?: number) => {
+  const eatIt = eat(hunger, fresh, { kind: 'remove' }, valence);
+  return {
+    state: foodState,
+    affordances: [{ ...eatIt, outcomes: [...eatIt.outcomes, handFed] }],
+  };
+};
 
 /** The prototype's ball, its numbers turned from real into game time. */
 const BALL_MOTION: MotionDef = {
@@ -321,6 +340,59 @@ const pokeHive: AffordanceDef = {
       valence: -0.7,
     },
   ],
+};
+
+// What a player's tap does to the hive, the squirrel and the cactus, as in
+// the prototype.
+const tapHive: AffordanceDef = {
+  verb: 'use',
+  actors: ['player'],
+  approach: 'touch',
+  outcomes: [
+    {
+      effects: [{ kind: 'incState', field: 'anger', by: 0.5, range: [0, 1] }],
+      valence: 0,
+    },
+    {
+      chance: { if: { gt: [{ state: 'honey' }, 0] }, then: 1, else: 0 },
+      effects: [
+        { kind: 'incState', field: 'honey', by: -1, range: [0, 2] },
+        {
+          kind: 'spawn',
+          type: 'honey',
+          offsets: [40],
+          computed: { born: 'now' },
+        },
+      ],
+      valence: 0,
+    },
+  ],
+};
+
+// It dashes up the tree.
+const tapSquirrel: AffordanceDef = {
+  verb: 'use',
+  actors: ['player'],
+  approach: 'touch',
+  outcomes: [
+    {
+      effects: [
+        {
+          kind: 'setState',
+          field: 'hiddenUntil',
+          value: { sum: ['now', 20_000 * REAL] },
+        },
+      ],
+      valence: 0,
+    },
+  ],
+};
+
+const tapCactus: AffordanceDef = {
+  verb: 'use',
+  actors: ['player'],
+  approach: 'touch',
+  outcomes: [{ effects: [], valence: 0 }],
 };
 
 const pokeCactus: AffordanceDef = {
@@ -592,7 +664,7 @@ export const ENTITY_TYPES: readonly EntityType[] = [
       ),
     ],
   }),
-  item('food', 'cake', 'food', { w: 18, h: 14, ...handheld }, 0.6, {
+  item('food', 'cake', 'food', { w: 18, h: 14, ...handFedFood }, 0.6, {
     ...eatWhole(0.45),
     shop: [
       placed('cake', 'Seed cake', 'Filling. Keeps 3 days.', SEED_CAKE_PRICE, {
@@ -600,7 +672,7 @@ export const ENTITY_TYPES: readonly EntityType[] = [
       }),
     ],
   }),
-  item('food', 'berry', 'food', { w: 10, h: 10, ...handheld }, 0.5, {
+  item('food', 'berry', 'food', { w: 10, h: 10, ...handFedFood }, 0.5, {
     ...eatWhole(0.25),
     shop: [
       placed('berries', 'Two berries', 'A light snack each.', 12, {
@@ -613,7 +685,7 @@ export const ENTITY_TYPES: readonly EntityType[] = [
     'food',
     'honey',
     'honey',
-    { w: 14, h: 14, ...handheld },
+    { w: 14, h: 14, ...handFedFood },
     0.6,
     eatWhole(0.3),
   ),
@@ -678,7 +750,7 @@ export const ENTITY_TYPES: readonly EntityType[] = [
     }),
     body: { w: 30, h: 34 },
     perception: { salience: 0.8 },
-    affordances: [pokeHive],
+    affordances: [pokeHive, tapHive],
     lifecycle: [
       {
         everyMs: 6 * HOUR_MS,
@@ -701,7 +773,7 @@ export const ENTITY_TYPES: readonly EntityType[] = [
     state: z.object({}),
     body: { w: 28, h: 48 },
     perception: { salience: 0.6 },
-    affordances: [pokeCactus],
+    affordances: [pokeCactus, tapCactus],
     sprite: 'cactus',
   },
   {
@@ -732,7 +804,7 @@ export const ENTITY_TYPES: readonly EntityType[] = [
     category: 'gadget',
     meaning: 'machine',
     state: z.object({ stock: z.int().min(0).default(3) }),
-    body: { w: 36, h: 52 },
+    body: { w: 36, h: 52, draggable: true },
     perception: { salience: 0.6 },
     affordances: [useFoodMachine],
     lifecycle: [
@@ -834,7 +906,7 @@ export const ENTITY_TYPES: readonly EntityType[] = [
       integrity: z.number().min(0).max(1).default(1),
       damaged: z.boolean().default(false),
     }),
-    body: { w: 60, h: 50 },
+    body: { w: 60, h: 50, draggable: true },
     perception: { salience: 0.7 },
     affordances: [restInShelter],
     // Within a sound shelter the weather is kept off, a Kith warms four
@@ -931,7 +1003,7 @@ export const ENTITY_TYPES: readonly EntityType[] = [
     perception: { salience: 0.6, moving: true },
     // Kith leave it be at night, as in the prototype; a Kith already after it
     // keeps at it at the foot of the tree while it is up there.
-    affordances: [chase({ not: { weather: 'night' } })],
+    affordances: [chase({ not: { weather: 'night' } }), tapSquirrel],
     critter: SQUIRREL,
     sprite: 'squirrel',
   },

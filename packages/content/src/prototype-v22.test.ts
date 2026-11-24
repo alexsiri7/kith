@@ -88,6 +88,7 @@ describe('prototype v2.2 import', () => {
     expect(world.entities[mushroom.id]?.state).toEqual({
       born: expect.any(Number),
       rotten: false,
+      byHandUntil: 0,
     });
     expect(typeOf(world, 'tock')).toBe('tock');
     expect(world.entities.river?.state).toEqual({ bridge: fixture.bridge });

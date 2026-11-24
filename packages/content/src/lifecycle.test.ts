@@ -149,6 +149,7 @@ describe('ecology', () => {
     expect(stateOf(fed, 'cake-1')).toEqual({
       born: 4 * GAME_DAY_MS + 1000,
       rotten: false,
+      byHandUntil: 0,
     });
   });
 

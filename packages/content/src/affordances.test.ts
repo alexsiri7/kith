@@ -9,8 +9,10 @@ import {
   serialiseWorld,
   step,
   think,
+  weatherAt,
   wish,
   type Actor,
+  type Bond,
   type Command,
   type EntityInit,
   type Interaction,
@@ -326,6 +328,107 @@ describe('eating', () => {
     expect(stateOf(world, 'bush').berries).toBe(1);
     expect(needsOf(world).hunger).toBeCloseTo(0.05);
     expect(interact(bush(0), registry, eat('bush')).ok).toBe(false);
+  });
+});
+
+describe('hand-feeding', () => {
+  const hungry = (world: World) =>
+    withPip(world, { needs: { ...needsOf(world), hunger: 0.8 } });
+  const bondOf = (world: World) => stateOf(world, 'pip').player as Bond;
+  const eatCake: Interaction = { actor: pip, target: 'cake', verb: 'eat' };
+  const handed = () =>
+    run(hungry(garden(1, { id: 'cake', type: 'cake', x: 200 })), 1000, [
+      { type: 'drag', entity: 'cake', x: 120 },
+      { type: 'drag', entity: 'cake', x: 40 },
+      { type: 'place', entity: 'cake', x: 40 },
+    ]);
+
+  it('warms a Kith that eats food the player put down to the player', () => {
+    const world = handed();
+    expect(world.entities.cake).toMatchObject({ x: 40 });
+    const { world: fed } = resolved(world, eatCake);
+    expect(bondOf(fed).affection).toBeCloseTo(bondOf(world).affection + 0.03);
+    expect(bondOf(fed).trust).toBeCloseTo(bondOf(world).trust + 0.02);
+  });
+
+  it('leaves the bond as it is for food not given by hand lately', () => {
+    const cake = (byHandUntil: number) =>
+      hungry(
+        garden(1, { id: 'cake', type: 'cake', x: 5, state: { byHandUntil } }),
+      );
+    expect(handed().entities.cake?.state).toMatchObject({
+      byHandUntil: NOW + 1000 + 120_000 * REAL,
+    });
+    for (const world of [cake(0), cake(NOW)]) {
+      const { world: fed } = resolved(world, eatCake);
+      expect(bondOf(fed)).toEqual(bondOf(world));
+    }
+  });
+});
+
+describe('player taps', () => {
+  const tap = (target: string): Interaction => ({
+    actor: player,
+    target,
+    verb: 'use',
+  });
+  const hive = (honey: number) =>
+    garden(1, { id: 'hive', type: 'beehive', x: 20, state: { honey } });
+
+  it('angers the hive, and shakes down a drop of honey while it has any', () => {
+    const { world } = resolved(hive(2), tap('hive'));
+    expect(stateOf(world, 'hive')).toMatchObject({ honey: 1, anger: 0.5 });
+    expect(world.entities['honey-1']).toMatchObject({
+      type: 'honey',
+      x: 60,
+      state: { born: NOW },
+    });
+    const empty = resolved(hive(0), tap('hive')).world;
+    expect(stateOf(empty, 'hive')).toMatchObject({ honey: 0, anger: 0.5 });
+    expect(empty.entities['honey-1']).toBeUndefined();
+  });
+
+  it('sends the squirrel up its tree', () => {
+    let day = 0;
+    while (weatherAt(1, day).night || weatherAt(1, day + 2000).night) {
+      day += HOUR;
+    }
+    const base = garden(
+      1,
+      { id: 'tree', type: 'tree', x: 380 },
+      { id: 'squirrel', type: 'squirrel', x: 300 },
+    );
+    const world = { ...base, clock: { ...base.clock, simTime: day } };
+    expect(run(world, 1000).entities.squirrel?.state).toMatchObject({
+      hidden: false,
+    });
+    const tapped = run(world, 1000, [
+      { type: 'use', entity: 'squirrel', verb: 'use' },
+    ]);
+    // The step's second passes before its commands apply.
+    expect(tapped.entities.squirrel).toMatchObject({
+      x: 380,
+      state: { hidden: true, hiddenUntil: day + 1000 + 20_000 * REAL },
+    });
+  });
+
+  it('lets the player touch the cactus, which changes nothing', () => {
+    const world = garden(1, { id: 'cactus', type: 'cactus', x: 20 });
+    expect(resolved(world, tap('cactus')).world).toEqual(world);
+  });
+
+  it('are the player’s alone', () => {
+    const world = garden(
+      1,
+      { id: 'hive', type: 'beehive', x: 20 },
+      { id: 'squirrel', type: 'squirrel', x: 300 },
+      { id: 'cactus', type: 'cactus', x: 40 },
+    );
+    for (const target of ['hive', 'squirrel', 'cactus']) {
+      expect(
+        interact(world, registry, { actor: pip, target, verb: 'use' }).ok,
+      ).toBe(false);
+    }
   });
 });
 
