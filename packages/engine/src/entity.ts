@@ -8,6 +8,7 @@ import type { MindDef } from './mind.js';
 import type { MotionDef } from './motion.js';
 import type { PlannerDef } from './planner.js';
 import type { Registry } from './registry.js';
+import type { ShopItem } from './shop.js';
 import type { SocialDef } from './social.js';
 import type { EntityId } from './world.js';
 
@@ -106,6 +107,8 @@ export interface EntityType<S = unknown> {
   readonly aura?: AuraDef;
   /** Makes each entity of the type potter about, flee and hide by itself. */
   readonly critter?: CritterDef;
+  /** What the player can buy of it, and how each purchase lands. */
+  readonly shop?: readonly ShopItem[];
   readonly sprite: SpriteRef;
 }
 

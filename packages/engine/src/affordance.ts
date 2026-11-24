@@ -126,6 +126,8 @@ export type Effect =
     }
   | { readonly kind: 'emit'; readonly event: InteractionEventType }
   | { readonly kind: 'moment'; readonly text: string; readonly coins?: number }
+  /** Pays the player, whoever acts. */
+  | { readonly kind: 'coins'; readonly coins: number }
   | { readonly kind: 'swarm'; readonly ms: number }
   | { readonly kind: 'sick'; readonly ms: number }
   | { readonly kind: 'kick'; readonly power: readonly [number, number] }
@@ -413,6 +415,11 @@ function effectProblems(effect: Effect, known: KnownContent): string[] {
       }
       break;
     }
+    case 'coins':
+      if (!(effect.coins >= 0 && Number.isFinite(effect.coins))) {
+        problems.push(`pays a negative or invalid ${effect.coins} coins`);
+      }
+      break;
     case 'custom':
       if (!known.customEffects.has(effect.fn)) {
         problems.push(`calls unregistered custom effect "${effect.fn}"`);

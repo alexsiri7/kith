@@ -5,13 +5,23 @@ import {
   createWorld,
   GAME_DAY_MS,
   step,
+  type Command,
   type GameEvent,
   type World,
 } from '@kith/engine';
 import { describe, expect, it } from 'vitest';
 import { DOCK_X, TREE_X } from './entity-types.js';
 import { registry } from './registry.js';
-import { TOCK_PLANNER } from './tunables.js';
+import { SEED_CAKE_PRICE, TOCK_PLANNER } from './tunables.js';
+
+const NEEDS = {
+  hunger: 0.3,
+  cold: 0,
+  tired: 0.2,
+  bored: 0.3,
+  lonely: 0.3,
+  fear: 0,
+};
 
 /** The prototype's garden, with `kith` adult Kith and `coins` in the wallet. */
 function garden(seed: number, kith: number, coins: number): World {
@@ -54,7 +64,7 @@ const SEEDS = [600, 601, 602, 603, 604, 605, 606, 607, 608, 609];
 /** Mean coins Tock spends while `kith` Kith are left alone for a day. */
 function spending(kith: number): number {
   const spent = SEEDS.map((seed) => {
-    // Until #13 there is no allowance, so the wallet starts full.
+    // A catch-up earns nothing: the allowance waits for the player's return.
     const { events } = catchUp(garden(seed, kith, 10_000), registry, DAY_AWAY);
     return bought(events) * price;
   });
@@ -87,5 +97,42 @@ describe("Tock's spending", { timeout: 60_000 }, () => {
       expect(world.player.coins).toBeGreaterThanOrEqual(0);
     }
     expect(purchases).toBeGreaterThan(0);
+  });
+
+  it('spends from the wallet the player buys from', () => {
+    const hungry = {
+      id: 'kith-1',
+      type: 'kith',
+      x: 300,
+      state: { stage: 'adult', born: 0, needs: { ...NEEDS, hunger: 0.95 } },
+    };
+    const world = createWorld(600);
+    const start: World = {
+      ...world,
+      player: { ...world.player, coins: SEED_CAKE_PRICE + 39 },
+      entities: Object.fromEntries(
+        [hungry, { id: 'tock', type: 'tock', x: DOCK_X }].map((init) => [
+          init.id,
+          createEntity(registry, init),
+        ]),
+      ),
+    };
+    /** Whether Tock buys within a game minute of the player’s `commands`. */
+    const buys = (commands: Command[]) => {
+      let current = start;
+      for (let t = 0; t < 60_000; t += 1000) {
+        const result = step(current, 1000, t === 0 ? commands : [], {
+          registry,
+          presence: { watching: false },
+          live: true,
+        });
+        if (bought(result.events) > 0) return true;
+        current = result.world;
+      }
+      return false;
+    };
+    expect(buys([])).toBe(true);
+    // A doll costs 40, which leaves less than a seed cake.
+    expect(buys([{ type: 'buy', sku: 'doll', x: 900 }])).toBe(false);
   });
 });

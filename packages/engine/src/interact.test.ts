@@ -291,6 +291,16 @@ describe('effects', () => {
     expect(world.player.coins).toBe(140);
   });
 
+  it('coins pays the player, whoever acts', () => {
+    for (const actor of [pip, player]) {
+      const { world } = useWith([{ kind: 'coins', coins: 2 }], actor);
+      expect(world.player.coins).toBe(122);
+    }
+    expect(() => useWith([{ kind: 'coins', coins: -1 }])).toThrow(
+      'pays a negative or invalid -1 coins',
+    );
+  });
+
   it('swarm sets the target on the actor for a while', () => {
     expect(thingOf(useWith([{ kind: 'swarm', ms: 6000 }]).world).swarm).toEqual(
       { victim: 'pip', until: 7000 },

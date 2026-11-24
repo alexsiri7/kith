@@ -415,6 +415,8 @@ function applyEffect(
       const kicked = { ...world, rng: { ...world.rng, behaviour } };
       return launch(kicked, registry, ctx.target, dir * power, 0);
     }
+    case 'coins':
+      return addCoins(world, effect.coins);
     case 'custom': {
       const fn = registry.customEffects.get(effect.fn);
       if (fn === undefined) {

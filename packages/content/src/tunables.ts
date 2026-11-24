@@ -1,5 +1,6 @@
 import {
   GARDEN_TIME_SCALE,
+  type EconomyDef,
   type LanguageDef,
   type MindDef,
   type PlannerDef,
@@ -10,6 +11,15 @@ import {
 // speeds in real time at GARDEN_TIME_SCALE; here they are game time.
 const REAL = GARDEN_TIME_SCALE;
 const HOUR_MS = 3_600_000;
+
+/** A seed cake's price, whether the player or Tock buys it. */
+export const SEED_CAKE_PRICE = 10;
+
+/** The prototype's income: a coin a real minute watched, and an allowance. */
+export const ECONOMY: EconomyDef = {
+  watching: { everyMs: 60_000, coins: 1, perDay: 240 },
+  allowance: { coins: 60, days: 3 },
+};
 
 /** The garden's walkable x-range, shared by everything that moves in it. */
 const GARDEN_BOUNDS = [40, 2360] as const;
@@ -143,7 +153,12 @@ export const KITH_MIND: MindDef = {
 
 /** How a Kith learns words, talks, and takes words as commands. */
 export const KITH_LANGUAGE: LanguageDef = {
-  teaching: { rate: 0.25, speakable: 0.3, speakableCoins: 10 },
+  teaching: {
+    rate: 0.25,
+    speakable: 0.3,
+    speakableCoins: 10,
+    momentCoins: 20,
+  },
   // The prototype's lexicon rates were per real hour.
   memory: {
     decayPerHour: 0.03 / REAL,
@@ -397,9 +412,8 @@ export const TOCK_PLANNER: PlannerDef = {
     nearby: { within: 120, fresh: { not: { is: 'rotten' } } },
     lead: { everyMs: 8 * 60_000 * REAL, ms: 5 * 60_000 * REAL, strength: 1.6 },
     machine: { type: 'food-machine', verb: 'use', offset: 26 },
-    // A seed cake, for the prototype's TOCK_CAKE coins.
     buy: {
-      price: 10,
+      price: SEED_CAKE_PRICE,
       spawn: { kind: 'spawn', type: 'cake', computed: { born: 'now' } },
     },
     drop: 18,

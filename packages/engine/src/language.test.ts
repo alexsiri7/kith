@@ -99,7 +99,7 @@ const mind: MindDef = {
 };
 
 const language: LanguageDef = {
-  teaching: { rate: 0.25, speakable: 0.3, speakableCoins: 10 },
+  teaching: { rate: 0.25, speakable: 0.3, speakableCoins: 10, momentCoins: 20 },
   memory: {
     decayPerHour: 0.03,
     keepAbove: 0.8,
@@ -433,6 +433,16 @@ describe('teaching', () => {
       'Pip started learning a first word: "ball".',
       'Pip began to learn your name.',
     ]);
+  });
+
+  it('pays the player for each moment learning makes', () => {
+    const world = garden({ pip: {} });
+    const first = teach(world, registry, 'pip', 'ball', 'ball', 0.1).world;
+    expect(first.player.coins).toBe(world.player.coins + 20);
+    const name = teach(first, registry, 'pip', 'alex', 'you', 0.1).world;
+    expect(name.player.coins).toBe(first.player.coins + 20);
+    const again = teach(name, registry, 'pip', 'lex', 'you', 0.1).world;
+    expect(again.player.coins).toBe(name.player.coins);
   });
 
   it('teaches an actor through the teach effect', () => {
