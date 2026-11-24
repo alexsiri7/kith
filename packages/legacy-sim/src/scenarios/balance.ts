@@ -1,9 +1,9 @@
-import type { Scenario } from './harness.js';
+import type { Scenario, Stats } from './harness.js';
 
 /**
- * The garden's balance, as thresholds every simulation must meet: legacy-sim
- * now, the new engine with the same numbers later. Deaths are counted over
- * all seeds, everything else is a mean.
+ * The garden's balance, as thresholds every simulation must meet, legacy-sim
+ * and the engine alike. Deaths are counted over all seeds, everything else is
+ * a mean.
  */
 export interface Limits {
   maxDeaths?: number;
@@ -59,6 +59,12 @@ export const BALANCE: readonly {
       coins: 0,
       present: { minutes: 40, hand: HAND_NEAR },
     },
+    /**
+     * Intended difference: the engine has no rule-made wishes, which legacy-sim
+     * makes as the app did without Claude; the engine leaves wishes to the
+     * cortex. Its Kith wish for nothing here, so a chase counts as play
+     * instead: the prototype's Kith chased critters only when they wished to.
+     */
     limits: { maxResting: 0.6, minMeals: 1, minPlayingOrWishing: 0.25 },
   },
   {
@@ -67,3 +73,34 @@ export const BALANCE: readonly {
     limits: { maxMs: 2000 },
   },
 ];
+
+type Measured = Omit<Limits, 'maxMs'>;
+
+/** What each limit measures, and whether a value is within it. */
+const CHECKS: Record<
+  keyof Measured,
+  readonly [(s: Stats) => number, (value: number, limit: number) => boolean]
+> = {
+  maxDeaths: [(s) => s.deaths, (v, l) => v <= l],
+  minTockSpent: [(s) => s.tockSpent, (v, l) => v > l],
+  maxTockSpent: [(s) => s.tockSpent, (v, l) => v < l],
+  minRiverAvoiders: [(s) => s.riverAvoiders, (v, l) => v >= l],
+  maxResting: [(s) => s.activity.resting, (v, l) => v < l],
+  minPlayingOrWishing: [
+    (s) => s.activity.playing + s.activity.wishing,
+    (v, l) => v > l,
+  ],
+  minMeals: [(s) => s.meals, (v, l) => v >= l],
+};
+
+/** Each limit `stats` is outside of, with its value. `maxMs` is the test's timeout. */
+export function breaches(stats: Stats, limits: Limits): string[] {
+  return (Object.keys(CHECKS) as (keyof Measured)[]).flatMap((name) => {
+    const limit = limits[name];
+    const [measure, within] = CHECKS[name];
+    const value = measure(stats);
+    return limit === undefined || within(value, limit)
+      ? []
+      : [`${name} ${limit}: ${value}`];
+  });
+}

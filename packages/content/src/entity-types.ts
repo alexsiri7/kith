@@ -116,11 +116,16 @@ function item(
   };
 }
 
-/** Eating relieves `hunger` and uses the food up as `used` says. */
+/**
+ * Eating relieves `hunger` and uses the food up as `used` says. Like the
+ * prototype, a Kith comes to think nothing of a food for eating it, so a fed
+ * Kith leaves food to a hungry one; only brown mushrooms grow on it.
+ */
 const eat = (
   hunger: number,
   available: Predicate,
   used: Effect,
+  valence = 0,
 ): AffordanceDef => ({
   verb: 'eat',
   actors: ['kith'],
@@ -133,7 +138,7 @@ const eat = (
         { kind: 'need', need: 'hunger', delta: -hunger },
         { kind: 'emit', event: 'ate' },
       ],
-      valence: 0.4,
+      valence,
     },
   ],
 });
@@ -141,9 +146,9 @@ const eat = (
 const fresh: Predicate = { not: { is: 'rotten' } };
 
 /** Seed cake, berries and honey, with the prototype's FOOD values. */
-const eatWhole = (hunger: number) => ({
+const eatWhole = (hunger: number, valence?: number) => ({
   state: foodState,
-  affordances: [eat(hunger, fresh, { kind: 'remove' })],
+  affordances: [eat(hunger, fresh, { kind: 'remove' }, valence)],
 });
 
 /** The prototype's ball, its numbers turned from real into game time. */
@@ -254,7 +259,7 @@ const spinTop: AffordanceDef = {
           value: { sum: ['now', 8_000 * REAL] },
         },
       ],
-      valence: 0.1,
+      valence: 0,
     },
   ],
 };
@@ -373,7 +378,7 @@ const useWordBoard: AffordanceDef = {
           ms: 12_000 * REAL,
         },
       ],
-      valence: 0.1,
+      valence: 0,
     },
   ],
 };
@@ -389,7 +394,7 @@ const useFoodMachine: AffordanceDef = {
         { kind: 'incState', field: 'stock', by: -1 },
         { kind: 'spawn', type: 'cake', computed: { born: 'now' } },
       ],
-      valence: 0.4,
+      valence: 0,
     },
   ],
 };
@@ -618,7 +623,7 @@ export const ENTITY_TYPES: readonly EntityType[] = [
     'mushroom',
     { w: 12, h: 12 },
     0.4,
-    eatWhole(0.2),
+    eatWhole(0.2, 0.15),
   ),
   item('food', 'mushroom-red', 'mushroom', { w: 12, h: 12 }, 0.5, {
     state: foodState,
@@ -832,8 +837,14 @@ export const ENTITY_TYPES: readonly EntityType[] = [
     body: { w: 60, h: 50 },
     perception: { salience: 0.7 },
     affordances: [restInShelter],
-    // Fear eases twice as fast within a sound shelter.
-    aura: { within: 55, when: sound, drift: { fear: 2 } },
+    // Within a sound shelter the weather is kept off, a Kith warms four
+    // times as fast as it would cool outside, and fear eases twice as fast.
+    aura: {
+      within: 55,
+      when: sound,
+      drift: { fear: 2, cold: 4 },
+      exposure: { cold: 0 },
+    },
     // Storms wear it down, and it mends itself slowly, as in the prototype.
     lifecycle: [
       {

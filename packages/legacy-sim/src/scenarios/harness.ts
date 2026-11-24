@@ -36,7 +36,7 @@ export interface WorldTally {
   activity: Record<Activity, number>;
 }
 
-/** A simulation the scenarios can run: legacy-sim now, the new engine later. */
+/** A simulation the scenarios can run: this port, or the engine (`tests/engine-sim.ts`). */
 export interface ScenarioSim {
   run(spec: WorldSpec): WorldTally;
 }

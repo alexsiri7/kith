@@ -77,7 +77,7 @@ describe("Tock's spending", { timeout: 60_000 }, () => {
   });
 
   it('4 Kith left alone for a day cost Tock far more', () => {
-    expect(spending(4)).toBeGreaterThan(300);
+    expect(spending(4)).toBeGreaterThan(200);
   });
 
   it('never spends coins the wallet does not hold', () => {

@@ -194,6 +194,7 @@ describe('top spin', () => {
       expect(stateOf(spun.world, 'top').spinUntil).toBe(
         NOW + 8_000 * GARDEN_TIME_SCALE,
       );
+      expect(spun.valence).toBe(0);
     }
   });
 });
@@ -226,7 +227,9 @@ describe('food machine use', () => {
     let world = garden(1, { id: 'machine', type: 'food-machine', x: 1760 });
     const use: Interaction = { actor: player, target: 'machine', verb: 'use' };
     for (let i = 1; i <= 3; i++) {
-      world = resolved(world, i === 2 ? { ...use, actor: pip } : use).world;
+      const used = resolved(world, i === 2 ? { ...use, actor: pip } : use);
+      expect(used.valence).toBe(0);
+      world = used.world;
       expect(world.entities[`cake-${i}`]).toMatchObject({
         type: 'cake',
         x: 1760,
@@ -291,7 +294,7 @@ describe('eating', () => {
       expect(fed.entities.food).toBeUndefined();
       expect(needsOf(fed).hunger).toBeCloseTo(0.8 - hunger);
       expect(events).toEqual([{ type: 'ate', actor: 'pip', target: 'food' }]);
-      expect(valence).toBe(0.4);
+      expect(valence).toBe(type === 'mushroom-brown' ? 0.15 : 0);
       const rotten = garden(1, {
         id: 'food',
         type,
@@ -581,5 +584,9 @@ describe('word board use', () => {
     expect(learned(byKith)!.strength).toBeGreaterThan(
       learned(byPlayer)!.strength,
     );
+  });
+
+  it('leaves the Kith no fonder of the board for using it', () => {
+    expect(resolved(board(1), { ...use, actor: pip }).valence).toBe(0);
   });
 });
