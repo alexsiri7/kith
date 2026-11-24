@@ -1,7 +1,7 @@
 import type { Planner } from '@kith/engine';
 import { disc, oval, rounded } from '../paint.js';
 import { GROUND } from '../view.js';
-import type { Sprite } from './sprite.js';
+import { hitBox, type Sprite } from './sprite.js';
 
 export const TOCK: Sprite = {
   layer: 'robot',
@@ -45,4 +45,6 @@ export const TOCK: Sprite = {
     g.fillRect(x - 12, y + 13, 7, 6);
     g.fillRect(x + 5, y + 13, 7, 6);
   },
+  hit: (_entity, _scene, at) =>
+    hitBox(at.x, 44, GROUND - 60 - at.lift, GROUND + 4 - at.lift),
 };

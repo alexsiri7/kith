@@ -4,6 +4,7 @@ import {
   type GameEvent,
   type Mind,
   type Registry,
+  type Target,
   type World,
 } from '@kith/engine';
 import { pictureOf } from './pictures.js';
@@ -40,6 +41,7 @@ export interface Fx {
  * coordinates), or in the sky (view coordinates, as the sky does not scroll).
  */
 export interface PointingRing {
+  readonly target: Target;
   readonly in: 'world' | 'sky';
   readonly x: number;
   readonly y: number;
@@ -47,10 +49,16 @@ export interface PointingRing {
   readonly at: number;
 }
 
+/** What the player is dragging, and how high, in view coordinates. */
+export interface Held {
+  readonly id: EntityId;
+  readonly y: number;
+}
+
 /**
  * What the screen shows beyond the world itself: speech and thought bubbles,
- * floating fx, the pointing ring, rain and lightning. Client-side only and
- * never saved; real milliseconds throughout.
+ * floating fx, the pointing ring, what the player holds up, rain and
+ * lightning. Client-side only and never saved; real milliseconds throughout.
  */
 export class Presentation {
   readonly bubbles = new Map<EntityId, Bubble>();
@@ -60,6 +68,7 @@ export class Presentation {
   /** The lightning flash's strength, fading from 0.7 to 0. */
   flash = 0;
   pointing: PointingRing | null = null;
+  held: Held | null = null;
   /** Each Kith's act when last observed, to show a thought when it changes. */
   private readonly acts = new Map<EntityId, string>();
 

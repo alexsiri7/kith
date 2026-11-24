@@ -98,7 +98,10 @@ describe('the presentation', () => {
   it('keeps the pointing ring up for ten seconds', () => {
     const shown = new Presentation();
     const world = garden();
-    shown.point({ in: 'sky', x: 100, y: 50, r: 26 }, 0);
+    shown.point(
+      { target: { kind: 'sky', body: 'sun' }, in: 'sky', x: 100, y: 50, r: 26 },
+      0,
+    );
     shown.observe(world, registry, [], POINTING_MS - 1, 16);
     expect(shown.pointing).not.toBeNull();
     shown.observe(world, registry, [], POINTING_MS, 16);

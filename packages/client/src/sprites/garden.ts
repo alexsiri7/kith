@@ -3,7 +3,13 @@ import type { Entity } from '@kith/engine';
 import { disc, mix, oval, rounded, type Paint } from '../paint.js';
 import { PICTURES } from '../pictures.js';
 import { GROUND, VIEW_H } from '../view.js';
-import { now, type Place, type Scene, type Sprite } from './sprite.js';
+import { hitBox, now, type Place, type Scene, type Sprite } from './sprite.js';
+
+/** Where a tap lands on it: `w` wide, from `top` px up to `below` px down. */
+const touch =
+  (w: number, top: number, below: number, dx = 0): NonNullable<Sprite['hit']> =>
+  (_entity, _scene, at) =>
+    hitBox(at.x + dx, w, GROUND - top, GROUND + below);
 
 const scenery = (
   reach: number,
@@ -57,6 +63,10 @@ const RIVER: Sprite = {
       g.fillRect(0, -4, x2 - x1 + 8, 8);
       g.restore();
     }
+  },
+  hit(entity, scene) {
+    const [x1, x2] = spanOf(entity, scene);
+    return { x: x1, y: GROUND - 10, w: x2 - x1, h: VIEW_H - GROUND + 10 };
   },
 };
 
@@ -113,6 +123,7 @@ const BEEHIVE: Sprite = {
       );
     }
   },
+  hit: touch(52, 62, -14, 22),
 };
 
 const CACTUS = scenery(30, (g, { x }) => {
@@ -344,23 +355,30 @@ const FLOWERS: Sprite = {
       disc(g, fx, fy, 3);
     }
   },
+  hit: (_entity, _scene, at) =>
+    hitBox(at.x, 2 * FLOWERS.reach, GROUND - 80, GROUND + 4),
 };
 
 /** Where mushrooms come up: nothing to see. */
-const SHADE: Sprite = { layer: 'ground', reach: 0, draw() {} };
+const SHADE: Sprite = {
+  layer: 'ground',
+  reach: 0,
+  draw() {},
+  hit: () => null,
+};
 
 export const GARDEN = {
   river: RIVER,
   beehive: BEEHIVE,
-  cactus: CACTUS,
-  lever: LEVER,
-  'word-board': WORD_BOARD,
-  'food-machine': FOOD_MACHINE,
-  'music-box': MUSIC_BOX,
-  carrot: CARROT,
-  'berry-bush': BERRY_BUSH,
-  shelter: SHELTER,
-  tree: TREE,
+  cactus: { ...CACTUS, hit: touch(56, 66, 4) },
+  lever: { ...LEVER, hit: touch(44, 50, 6) },
+  'word-board': { ...WORD_BOARD, hit: touch(84, 120, 0) },
+  'food-machine': { ...FOOD_MACHINE, hit: touch(52, 100, 4) },
+  'music-box': { ...MUSIC_BOX, hit: touch(60, 50, 4) },
+  carrot: { ...CARROT, hit: touch(36, 35, 12) },
+  'berry-bush': { ...BERRY_BUSH, hit: touch(84, 68, 4) },
+  shelter: { ...SHELTER, hit: touch(124, 64, 5) },
+  tree: { ...TREE, hit: touch(120, 210, 0) },
   flowers: FLOWERS,
   shade: SHADE,
 } as const satisfies Readonly<Record<string, Sprite>>;

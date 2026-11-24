@@ -9,7 +9,7 @@ import {
 } from '@kith/engine';
 import { disc, FULL_TURN, idHash, oval, type Paint } from '../paint.js';
 import { GROUND } from '../view.js';
-import { now, type Place, type Scene, type Sprite } from './sprite.js';
+import { hitBox, now, type Place, type Scene, type Sprite } from './sprite.js';
 
 type Kith = Omit<Mind, 'stage'> &
   Language &
@@ -232,5 +232,13 @@ export const KITH: Sprite = {
   draw(g, entity, scene, at) {
     if (kithOf(entity).stage === 'egg') drawEgg(g, entity, scene, at);
     else drawHatched(g, entity, scene, at);
+  },
+  hit(entity, _scene, at) {
+    const { alive, stage } = kithOf(entity);
+    const base = GROUND - at.lift;
+    if (!alive) return null;
+    if (stage === 'egg') return hitBox(at.x, 48, base - 50, base + 4);
+    const sc = kithScale(entity);
+    return hitBox(at.x, 2 * (34 * sc + 8), base - 90 * sc, base + 10);
   },
 };

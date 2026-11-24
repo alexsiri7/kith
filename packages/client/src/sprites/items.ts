@@ -1,7 +1,7 @@
 import type { Entity, Motion } from '@kith/engine';
 import { disc, oval, rounded, type Paint } from '../paint.js';
 import { GROUND } from '../view.js';
-import { now, type Place, type Scene, type Sprite } from './sprite.js';
+import { hitBox, now, type Place, type Scene, type Sprite } from './sprite.js';
 
 const item = (
   reach: number,
@@ -11,14 +11,19 @@ const item = (
 const rotten = (entity: Entity) =>
   (entity.state as { readonly rotten: boolean }).rotten;
 
+/** The ball's centre: up in the air by its height when loose. */
+function ballY(entity: Entity, at: Place): number {
+  const { h } = entity.state as Motion;
+  return GROUND - 11 - at.lift - (at.lift === 0 ? h : 0);
+}
+
 const BALL = item(14, (g, entity, _scene, at) => {
   const { h } = entity.state as Motion;
-  const loose = at.lift === 0;
-  if (loose && h > 2) {
+  if (at.lift === 0 && h > 2) {
     g.fillStyle = 'rgba(0,0,0,.15)';
     oval(g, at.x, GROUND - 1, 10 - Math.min(6, h / 20), 3);
   }
-  const y = GROUND - 11 - at.lift - (loose ? h : 0);
+  const y = ballY(entity, at);
   g.fillStyle = '#d9534f';
   disc(g, at.x, y, 11);
   g.strokeStyle = '#fff';
@@ -119,7 +124,13 @@ const mushroom = (cap: string, spotted: boolean) =>
   });
 
 export const ITEMS = {
-  ball: BALL,
+  ball: {
+    ...BALL,
+    hit: (entity, _scene, at) => {
+      const y = ballY(entity, at);
+      return hitBox(at.x, 48, y - 24, y + 24);
+    },
+  },
   doll: DOLL,
   top: TOP,
   cake: CAKE,
