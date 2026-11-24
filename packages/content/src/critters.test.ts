@@ -165,6 +165,8 @@ describe('butterflies', () => {
       const hid = run(flutter(time), MINUTE);
       expect(critterOf(hid, 'b1').hidden).toBe(true);
       expect(critterOf(hid, 'b2').hidden).toBe(true);
+      expect(hid.entities.b1!.x).toBe(1500);
+      expect(hid.entities.b2!.x).toBe(1700);
     }
   });
 

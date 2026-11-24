@@ -7,7 +7,7 @@ import {
 } from './affordance.js';
 import { formatIssues, type Entity, type TypeId } from './entity.js';
 import { test } from './interact.js';
-import type { Mind } from './mind.js';
+import { freeToAct, type Mind } from './mind.js';
 import type { Registry } from './registry.js';
 import { nextFloat } from './rng.js';
 import { withEntity, type World } from './world.js';
@@ -136,10 +136,7 @@ function critterOf(entity: Entity): Critter {
 function awakeMinds(world: World, registry: Registry): Entity[] {
   return Object.values(world.entities).filter((entity) => {
     if (registry.types.get(entity.type)?.mind === undefined) return false;
-    const mind = entity.state as Mind;
-    return (
-      mind.alive && !mind.asleep && mind.inZone === null && mind.stage !== 'egg'
-    );
+    return freeToAct(entity.state as Mind);
   });
 }
 
@@ -185,6 +182,17 @@ function startled(
       minds.some((mind) => Math.abs(mind.x - x) <= nearWithin)) ||
     (when !== undefined && test(world, self, when))
   );
+}
+
+/** Where going from `x` to `nx` stops before the first impassable zone, if one is in the way. */
+function stopShort(
+  zones: readonly Zone[],
+  x: number,
+  nx: number,
+): number | undefined {
+  const [zone] = crossings(zones, x, nx);
+  if (zone === undefined) return undefined;
+  return nx > x ? zone.lo - 1 : zone.hi + 1;
 }
 
 /**
@@ -235,7 +243,8 @@ export function moveCritters(
       now < critter.hiddenUntil;
     if (hiding) {
       critter = { ...critter, hidden: true, fleeing: null, tx: null };
-      x = home?.x ?? x;
+      zones ??= zonesOf(world, registry);
+      x = stopShort(zones, x, home?.x ?? x) ?? home?.x ?? x;
     } else {
       critter = { ...critter, hidden: false };
       if (critter.fleeing !== null && critter.fleeing.until <= now) {
@@ -270,14 +279,13 @@ export function moveCritters(
         goal = { tx, speed: wander.speed };
       }
       const reach = Math.min(Math.abs(goal.tx - x), (goal.speed * dtMs) / 1000);
-      let nx = x + Math.sign(goal.tx - x) * reach;
+      const nx = x + Math.sign(goal.tx - x) * reach;
       zones ??= zonesOf(world, registry);
-      const [zone] = crossings(zones, x, nx);
-      if (zone !== undefined) {
-        nx = nx > x ? zone.lo - 1 : zone.hi + 1;
+      const short = stopShort(zones, x, nx);
+      if (short !== undefined) {
         critter = { ...critter, tx: null, fleeing: null };
       }
-      x = nx;
+      x = short ?? nx;
       const { fleeing } = critter;
       if (fleeing !== null && Math.abs(fleeing.tx - x) <= ARRIVE_WITHIN) {
         const hides = flee.to === 'home' && home !== undefined;

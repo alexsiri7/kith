@@ -310,6 +310,17 @@ describe('a critter', () => {
     expect(critterOf(fled, 'moth').fleeing).toBeNull();
   });
 
+  it('hides on its own side of an impassable zone between it and home', () => {
+    const world = garden(
+      { id: 'tree', type: 'tree', x: 500 },
+      { id: 'river', type: 'river', x: 300 },
+      { id: 'sq', type: 'squirrel', x: 100, state: { night: true } },
+    );
+    const night = run(world, SECOND);
+    expect(at(night, 'sq')).toBe(249);
+    expect(critterOf(night, 'sq').hidden).toBe(true);
+  });
+
   it('stays put while carried or held', () => {
     for (const holding of [{ carriedBy: 'pip' }, { heldByPlayer: true }]) {
       const world = garden({ id: 'moth', type: 'moth', x: 100, ...holding });
