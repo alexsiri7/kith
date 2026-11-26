@@ -35,6 +35,20 @@ const WORLD: World = deepFreeze(
 );
 const BEFORE = JSON.stringify(WORLD);
 
+/** The gallery garden with an egg at x 380, already selected. */
+const EGG_WORLD: World = deepFreeze({
+  ...withEntity(
+    garden(),
+    createEntity(registry, {
+      id: 'egg',
+      type: 'kith',
+      x: 380,
+      state: { stage: 'egg', hatchAt: 0 },
+    }),
+  ),
+  selectedKith: 'egg',
+});
+
 const entity = (id: string) => ({ kind: 'entity', id }) as const;
 const point = (id: string): Command => ({ type: 'point', target: entity(id) });
 
@@ -86,6 +100,13 @@ describe('tapping', () => {
     hand.tap(300, GROUND - 30);
     expect(hand.controls.take()).toEqual([point('Pip'), { type: 'tickle' }]);
     expect(hand.shown.fx.map((fx) => fx.text)).toEqual(['♥']);
+  });
+
+  it('only glows a selected egg, and queues no tickle', () => {
+    const hand = player(380, EGG_WORLD);
+    hand.tap(380, GROUND - 30);
+    expect(hand.controls.take()).toEqual([point('egg')]);
+    expect(hand.shown.fx.map((fx) => fx.text)).toEqual(['♡']);
   });
 
   it('uses a gadget or hazard at once, pointing only at what has a name', () => {
