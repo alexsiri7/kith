@@ -15,10 +15,44 @@
         margin: 0 auto;
         touch-action: none;
       }
+      #talk {
+        display: flex;
+        gap: 8px;
+        width: min(100%, 1200px, 100dvh * 800 / 440);
+        margin: 8px auto;
+        box-sizing: border-box;
+        padding: 0 8px;
+      }
+      #talk input,
+      #talk button {
+        font-size: 16px;
+        padding: 8px 12px;
+        border-radius: 8px;
+        border: 1px solid #4a5a52;
+      }
+      #talk input {
+        flex: 1;
+        min-width: 0;
+      }
+      #talk input:focus-visible,
+      #talk button:focus-visible {
+        outline: 2px solid #f2c14e;
+        outline-offset: 2px;
+      }
     </style>
   </head>
   <body>
     <canvas id="world"></canvas>
+    <form id="talk" autocomplete="off">
+      <input
+        id="msg"
+        type="text"
+        maxlength="120"
+        placeholder="Say something"
+        aria-label="Say something"
+      />
+      <button type="submit">Say</button>
+    </form>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

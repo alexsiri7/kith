@@ -24,7 +24,9 @@ export type Command =
       readonly power: number;
     }
   | { readonly type: 'spin' }
+  /** Picks up a draggable entity that can be carried, or slides any other. */
   | { readonly type: 'drag'; readonly entity: EntityId; readonly x: number }
+  /** Puts down what the player holds, or drops a structure clear of zones. */
   | { readonly type: 'place'; readonly entity: EntityId; readonly x: number }
   | { readonly type: 'buy'; readonly sku: string; readonly x: number }
   | { readonly type: 'use'; readonly entity: EntityId; readonly verb: string }

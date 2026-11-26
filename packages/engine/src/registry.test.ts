@@ -214,6 +214,30 @@ describe('createRegistry', () => {
     }
   });
 
+  it('reports a hand placement marked in a field that is not a number', () => {
+    const marking = (field: string, ms: number) => () =>
+      createRegistry({
+        types: [
+          {
+            ...river,
+            body: { ...river.body, byHand: { field, ms } },
+          },
+        ],
+        needs: [],
+        meanings: [],
+        verbs: [],
+      });
+    expect(marking('bridge', 10)).toThrow(
+      'type "river" body marks a hand placement in "bridge", which is not a number state field',
+    );
+    expect(marking('given', 10)).toThrow(
+      'type "river" body marks a hand placement in "given", which is not a number state field',
+    );
+    expect(marking('bridge', -1)).toThrow(
+      'type "river" body marks a hand placement for invalid -1 ms',
+    );
+  });
+
   it('reports lifecycle and zone current problems', () => {
     const create = () =>
       createRegistry({

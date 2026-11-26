@@ -6,8 +6,8 @@ import { garden } from './gallery.js';
 import { MINIMAP, minimapWorldX } from './minimap.js';
 import { Presentation } from './presentation.js';
 import { RecordingPaint } from './recording-paint.js';
-import { render, sceneOf, visible } from './renderer.js';
-import { VIEW_W, WORLD_W } from './view.js';
+import { render, ringRound, sceneOf, visible } from './renderer.js';
+import { GROUND, VIEW_W, WORLD_W } from './view.js';
 
 const HOUR_MS = 3_600_000;
 
@@ -59,6 +59,45 @@ describe('the renderer', () => {
     expect(ball?.at).toEqual({ x: world.entities.Pip!.x, lift: 19 });
   });
 
+  it('lifts what the player holds to the pointer, never below the grass', () => {
+    const base = garden();
+    const world = withEntity(base, {
+      ...base.entities.doll!,
+      heldByPlayer: true,
+    });
+    const lift = (y: number) =>
+      visible(world, registry, camera(0), { id: 'doll', y }).find(
+        ({ entity }) => entity.id === 'doll',
+      )?.at.lift;
+    expect(lift(GROUND - 60)).toBe(60);
+    expect(lift(GROUND - 8)).toBe(8);
+    expect(lift(GROUND + 20)).toBe(8);
+  });
+
+  it('keeps the pointing ring round its entity wherever it goes', () => {
+    const base = garden();
+    const ring = {
+      target: { kind: 'entity', id: 'ball' },
+      in: 'world',
+      x: 2,
+      y: GROUND - 10,
+      r: 12,
+      at: 0,
+    } as const;
+    const round = (world: World) =>
+      ringRound(visible(world, registry, camera(0)), ring);
+    const ball = base.entities.ball!;
+    expect(round(base)).toMatchObject({ x: ball.x + 2, y: GROUND - 10 });
+    const carried = withEntity(base, { ...ball, carriedBy: 'Pip' });
+    expect(round(carried)).toMatchObject({
+      x: base.entities.Pip!.x + 2,
+      y: GROUND - 29,
+    });
+    const entities = { ...base.entities };
+    delete entities.ball;
+    expect(round({ ...base, entities })).toBeNull();
+  });
+
   it('draws the squirrel over its tree whichever was planted first', () => {
     const { squirrel, ...rest } = garden().entities;
     const world = { ...garden(), entities: { squirrel: squirrel!, ...rest } };
@@ -93,9 +132,10 @@ describe('the renderer', () => {
     }
   });
 
-  it('draws what Kith and Tock say', () => {
+  it('draws what Kith and Tock say, under what floats up', () => {
     const world = garden();
     const shown = new Presentation();
+    shown.floatUp('“sun”', 300, GROUND - 150, '#6fbf93', 1_000);
     shown.observe(
       world,
       registry,
@@ -109,6 +149,9 @@ describe('the renderer', () => {
     const log = drawn(world, 0, shown);
     expect(log.some((line) => line.startsWith('fillText(ba mi'))).toBe(true);
     expect(log.some((line) => line.startsWith('fillText(Hello'))).toBe(true);
+    const at = (text: string) =>
+      log.findIndex((line) => line.startsWith(`fillText(${text}`));
+    expect(at('“sun”')).toBeGreaterThan(at('ba mi'));
   });
 });
 

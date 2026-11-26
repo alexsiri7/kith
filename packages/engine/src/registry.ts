@@ -103,6 +103,19 @@ function typeProblems(type: EntityType, known: KnownContent): string[] {
       problems.push(`type "${type.id}" ${problem}`);
     }
   }
+  const { byHand } = type.body;
+  if (byHand !== undefined) {
+    if (typeof state[byHand.field] !== 'number') {
+      problems.push(
+        `type "${type.id}" body marks a hand placement in "${byHand.field}", which is not a number state field`,
+      );
+    }
+    if (!(byHand.ms >= 0)) {
+      problems.push(
+        `type "${type.id}" body marks a hand placement for invalid ${byHand.ms} ms`,
+      );
+    }
+  }
   if (type.aura !== undefined) {
     for (const problem of auraProblems(type.aura, state, known)) {
       problems.push(`type "${type.id}" ${problem}`);

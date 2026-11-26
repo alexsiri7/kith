@@ -97,8 +97,8 @@ describe('buying', () => {
     ]);
     const berries = added(world, buying(world, 'berries', 600));
     expect(berries.map((e) => [e.type, e.x, e.state])).toEqual([
-      ['berry', 590, { born: NOW, rotten: false }],
-      ['berry', 610, { born: NOW, rotten: false }],
+      ['berry', 590, { born: NOW, rotten: false, byHandUntil: 0 }],
+      ['berry', 610, { born: NOW, rotten: false, byHandUntil: 0 }],
     ]);
   });
 

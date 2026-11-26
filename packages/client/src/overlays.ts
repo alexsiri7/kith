@@ -14,18 +14,18 @@ const clampBox = (cameraX: number, x: number, w: number) =>
   Math.max(cameraX + 6, Math.min(cameraX + VIEW_W - w - 6, x));
 
 /**
- * Speech, thought bubbles, the selected Kith's attention marker and floating
- * fx, in world coordinates.
+ * Speech, thought bubbles, the selected Kith's attention marker, floating fx
+ * and the pointing `ring`, in world coordinates.
  */
 export function drawWorldOverlays(
   g: Paint,
   scene: Scene,
   shown: Presentation,
   cameraX: number,
+  ring: PointingRing | null,
 ): void {
   drawAttention(g, scene);
-  drawFx(g, shown, scene.t);
-  if (shown.pointing?.in === 'world') drawRing(g, shown.pointing, scene.t);
+  if (ring !== null) drawRing(g, ring, scene.t);
   for (const [id, bubble] of shown.bubbles) {
     const who = scene.world.entities[id];
     if (who === undefined) continue;
@@ -50,6 +50,7 @@ export function drawWorldOverlays(
     const top = GROUND - 110 * kithScale(who) - (speaking ? 84 : 44);
     think(g, cameraX, who.x, top, thought.pictures.join(' '));
   }
+  drawFx(g, shown, scene.t);
 }
 
 /** The pointing ring when it is in the sky, in view coordinates. */

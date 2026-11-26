@@ -18,6 +18,7 @@ import {
 } from './interact.js';
 import { motionShape } from './motion.js';
 import { createRegistry, type Registry } from './registry.js';
+import { socialShape } from './relationship.js';
 import { nextFloat } from './rng.js';
 import { step } from './step.js';
 import { weatherAt } from './weather.js';
@@ -41,6 +42,7 @@ const kith: EntityType = {
         z.object({ verb: z.string(), until: z.number(), strength: z.number() }),
       )
       .default([]),
+    player: socialShape.player,
   }),
   body: { w: 24, h: 28 },
   perception: { salience: 1, moving: true },
@@ -325,6 +327,17 @@ describe('effects', () => {
     ]);
   });
 
+  it('bond moves the actor’s bond with the player, clamped to [0, 1]', () => {
+    const { world } = useWith([
+      { kind: 'bond', deltas: { affection: 0.03, trust: 0.9 } },
+    ]);
+    expect(stateOf(world, 'pip').player).toEqual({
+      familiarity: 0,
+      affection: 0.13,
+      trust: 1,
+    });
+  });
+
   it('bias may name one of a mind’s activities', () => {
     const { world } = useWith([
       { kind: 'bias', verb: 'sleep', ms: 500, strength: 2 },
@@ -411,6 +424,7 @@ describe('effects', () => {
         { kind: 'swarm', ms: 1 },
         { kind: 'sick', ms: 1 },
         { kind: 'bias', verb: 'eat', ms: 1, strength: 1 },
+        { kind: 'bond', deltas: { affection: 1 } },
         { kind: 'incState', field: 'count', by: 1 },
       ],
       player,

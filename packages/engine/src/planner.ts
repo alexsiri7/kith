@@ -620,7 +620,10 @@ function whereTo(
   }
   const ward = world.entities[task.kith];
   if (ward === undefined || !(ward.state as Mind).alive) return undefined;
-  if (task.kind === 'feed' && world.entities[task.item] === undefined) {
+  if (
+    task.kind === 'feed' &&
+    world.entities[task.item]?.carriedBy !== self.id
+  ) {
     return undefined;
   }
   if (task.kind === 'guide' && world.entities[task.shelter] === undefined) {

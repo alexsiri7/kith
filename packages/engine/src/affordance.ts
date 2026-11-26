@@ -1,5 +1,6 @@
 import type { MeaningId, NeedId, TypeId, VerbId } from './entity.js';
 import type { GameEvent } from './event.js';
+import type { Bond } from './relationship.js';
 import { ACTIVITIES } from './mind.js';
 import { motionShape } from './motion.js';
 import type { Target } from './target.js';
@@ -58,11 +59,11 @@ export type InteractionEventType = Extract<
 
 /**
  * Effects that act on or name the actor (`need`, `health`, `flee`, `teach`,
- * `emit`, `moment`, `swarm`, `sick`, `bias`) do nothing when the actor is the
- * player, who has no entity. Times are in sim milliseconds.
+ * `emit`, `moment`, `swarm`, `sick`, `bias`, `bond`) do nothing when the
+ * actor is the player, who has no entity. Times are in sim milliseconds.
  *
  * They write the actor's state fields `needs`, `health`, `fleeing`,
- * `sickUntil` and `biases`, and the target's `swarm`, `shown` and
+ * `sickUntil`, `biases` and `player`, and the target's `swarm`, `shown` and
  * `shownUntil`, so a type must declare a field before an effect can touch it.
  * `teach` teaches the actor through its language, `strength` scaling its
  * learning rate; an actor without language learns nothing.
@@ -75,7 +76,8 @@ export type InteractionEventType = Extract<
  * `bias` names a verb or one of the mind's activities, such as `sleep`.
  * `kick` rolls the target, whose type declares motion, along the ground in
  * a direction and at a power between the two, in px per game second, drawn
- * from the `behaviour` stream.
+ * from the `behaviour` stream. `bond` moves the actor's bond with the player
+ * by `deltas`, each kept in [0, 1].
  */
 export type Effect =
   | { readonly kind: 'need'; readonly need: NeedId; readonly delta: number }
@@ -137,6 +139,7 @@ export type Effect =
       readonly ms: number;
       readonly strength: number;
     }
+  | { readonly kind: 'bond'; readonly deltas: Partial<Bond> }
   /** For the rare case the vocabulary cannot say; justify each in review. */
   | { readonly kind: 'custom'; readonly fn: string };
 

@@ -10,7 +10,7 @@ import { inView, type Camera } from './camera.js';
 import { drawMinimap } from './minimap.js';
 import { drawSkyOverlays, drawWorldOverlays } from './overlays.js';
 import type { Paint } from './paint.js';
-import type { Presentation } from './presentation.js';
+import type { Held, PointingRing, Presentation } from './presentation.js';
 import {
   darkness,
   drawGround,
@@ -69,7 +69,12 @@ function spriteFor(registry: Registry, entity: Entity): Sprite {
 }
 
 /** Carried things are drawn in their carrier's hold; held ones where the player holds them. */
-function placeOf(world: World, registry: Registry, entity: Entity): Place {
+function placeOf(
+  world: World,
+  registry: Registry,
+  entity: Entity,
+  held: Held | null,
+): Place {
   const carrier =
     entity.carriedBy === undefined
       ? undefined
@@ -78,8 +83,9 @@ function placeOf(world: World, registry: Registry, entity: Entity): Place {
     const hold = spriteFor(registry, carrier).hold ?? { dx: 0, lift: 0 };
     return { x: carrier.x + hold.dx, lift: hold.lift };
   }
-  if (entity.heldByPlayer === true && entity.y !== undefined) {
-    return { x: entity.x, lift: Math.max(0, GROUND - entity.y) };
+  const y = held?.id === entity.id ? Math.min(GROUND - 8, held.y) : entity.y;
+  if (entity.heldByPlayer === true && y !== undefined) {
+    return { x: entity.x, lift: Math.max(0, GROUND - y) };
   }
   return { x: entity.x, lift: 0 };
 }
@@ -92,12 +98,13 @@ export function visible(
   world: World,
   registry: Registry,
   cam: Camera,
+  held: Held | null = null,
 ): Drawn[] {
   const layers = new Map(LAYERS.map((layer) => [layer, [] as Drawn[]]));
   const carried: Drawn[] = [];
   for (const entity of Object.values(world.entities)) {
     const sprite = spriteFor(registry, entity);
-    const at = placeOf(world, registry, entity);
+    const at = placeOf(world, registry, entity, held);
     if (!inView(cam, at.x, sprite.reach)) continue;
     const drawn = { entity, sprite, at };
     if (entity.carriedBy === undefined) layers.get(sprite.layer)!.push(drawn);
@@ -109,6 +116,18 @@ export function visible(
   );
   if (selected !== -1) kith.push(...kith.splice(selected, 1));
   return [...[...layers.values()].flat(), ...carried];
+}
+
+/** A pointing ring round an entity, in the world where it is drawn now; else none. */
+export function ringRound(
+  drawn: readonly Drawn[],
+  ring: PointingRing | null,
+): PointingRing | null {
+  if (ring?.target.kind !== 'entity') return null;
+  const { id } = ring.target;
+  const on = drawn.find(({ entity }) => entity.id === id);
+  if (on === undefined) return null;
+  return { ...ring, x: on.at.x + ring.x, y: ring.y - on.at.lift };
 }
 
 /**
@@ -133,13 +152,14 @@ export function render(
     hi,
   ]);
   drawGround(g, weather, dark, cam.x, gaps);
-  for (const { entity, sprite, at } of visible(world, registry, cam)) {
+  const drawn = visible(world, registry, cam, shown.held);
+  for (const { entity, sprite, at } of drawn) {
     sprite.draw(g, entity, scene, at);
   }
   for (const entity of Object.values(world.entities)) {
     spriteFor(registry, entity).front?.(g, entity, scene);
   }
-  drawWorldOverlays(g, scene, shown, cam.x);
+  drawWorldOverlays(g, scene, shown, cam.x, ringRound(drawn, shown.pointing));
   g.restore();
   drawPrecipitation(g, weather, shown.drops);
   drawSkyOverlays(g, shown, t);

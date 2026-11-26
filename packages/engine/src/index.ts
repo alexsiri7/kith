@@ -7,6 +7,7 @@ export * from './economy.js';
 export type * from './command.js';
 export * from './entity.js';
 export type * from './event.js';
+export * from './hand.js';
 export * from './interact.js';
 export * from './language.js';
 export * from './lifecycle.js';

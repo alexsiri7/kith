@@ -374,7 +374,7 @@ const registry = createRegistry({
         born: z.number().default(0),
         rotten: z.boolean().default(false),
       }),
-      body: { w: 18, h: 14, carryable: true },
+      body: { w: 18, h: 14, carryable: true, draggable: true },
       affordances: [
         affords(
           'eat',
@@ -642,6 +642,32 @@ describe('Tock feeds a hungry Kith', () => {
     expect(bondOf(world, registry, 'pip', 'tock').trust).toBeCloseTo(0.18);
     expect(bondOf(world, registry, 'pip', 'tock').affection).toBeCloseTo(0.07);
     expect(events.some((e) => e.type === 'tockBought')).toBe(false);
+  });
+
+  it('lets go of a cake the player takes from it', () => {
+    const carrying = run(
+      garden({ kith: hungry, entities: [machine(3)] }),
+      (_, w) => cakes(w).some((c) => c.carriedBy === 'tock'),
+      2 * MINUTE,
+    ).world;
+    const [cake] = cakes(carrying);
+    const ctx = { registry, presence: away, live: false };
+    const taken = step(
+      carrying,
+      16,
+      [{ type: 'drag', entity: cake!.id, x: 200 }],
+      ctx,
+    ).world;
+    const put = step(
+      taken,
+      16,
+      [{ type: 'place', entity: cake!.id, x: 100 }],
+      ctx,
+    ).world;
+    const { world } = run(put, never, 3000);
+    expect(tockOf(world).task).not.toMatchObject({ kind: 'feed' });
+    expect(world.entities[cake!.id]).toMatchObject({ x: 100 });
+    expect(world.entities[cake!.id]).not.toHaveProperty('carriedBy');
   });
 
   it('buys a cake at its dock when the machine is empty', () => {

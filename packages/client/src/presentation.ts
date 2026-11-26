@@ -4,6 +4,7 @@ import {
   type GameEvent,
   type Mind,
   type Registry,
+  type Target,
   type World,
 } from '@kith/engine';
 import { pictureOf } from './pictures.js';
@@ -36,10 +37,12 @@ export interface Fx {
 }
 
 /**
- * Where the player is pointing: a ring around something in the world (world
- * coordinates), or in the sky (view coordinates, as the sky does not scroll).
+ * Where the player is pointing: a ring round an entity, from where it is drawn
+ * on the ground so it follows it, or in the sky (view coordinates, as the sky
+ * does not scroll).
  */
 export interface PointingRing {
+  readonly target: Target;
   readonly in: 'world' | 'sky';
   readonly x: number;
   readonly y: number;
@@ -47,10 +50,16 @@ export interface PointingRing {
   readonly at: number;
 }
 
+/** What the player is dragging, and how high, in view coordinates. */
+export interface Held {
+  readonly id: EntityId;
+  readonly y: number;
+}
+
 /**
  * What the screen shows beyond the world itself: speech and thought bubbles,
- * floating fx, the pointing ring, rain and lightning. Client-side only and
- * never saved; real milliseconds throughout.
+ * floating fx, the pointing ring, what the player holds up, rain and
+ * lightning. Client-side only and never saved; real milliseconds throughout.
  */
 export class Presentation {
   readonly bubbles = new Map<EntityId, Bubble>();
@@ -60,6 +69,7 @@ export class Presentation {
   /** The lightning flash's strength, fading from 0.7 to 0. */
   flash = 0;
   pointing: PointingRing | null = null;
+  held: Held | null = null;
   /** Each Kith's act when last observed, to show a thought when it changes. */
   private readonly acts = new Map<EntityId, string>();
 
@@ -90,7 +100,7 @@ export class Presentation {
       }
     }
     this.weather(world, dtMs);
-    this.expire(now, dtMs);
+    this.expire(world, now, dtMs);
   }
 
   private happened(
@@ -179,7 +189,7 @@ export class Presentation {
     if (weather.storm && Math.random() < dtMs / 40_000) this.flash = 0.7;
   }
 
-  private expire(now: number, dtMs: number): void {
+  private expire(world: World, now: number, dtMs: number): void {
     this.flash = Math.max(0, this.flash - (0.05 * dtMs) / 16);
     this.fx = this.fx.filter((fx) => now - fx.born < FX_MS);
     for (const [id, bubble] of this.bubbles) {
@@ -188,7 +198,12 @@ export class Presentation {
     for (const [id, thought] of this.thoughts) {
       if (thought.until <= now) this.thoughts.delete(id);
     }
-    if (this.pointing !== null && now - this.pointing.at >= POINTING_MS) {
+    const ring = this.pointing;
+    if (
+      ring !== null &&
+      (now - ring.at >= POINTING_MS ||
+        (ring.target.kind === 'entity' && !(ring.target.id in world.entities)))
+    ) {
       this.pointing = null;
     }
   }
