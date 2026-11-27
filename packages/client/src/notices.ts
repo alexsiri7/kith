@@ -2,6 +2,7 @@ import { awaySummary, type AwaySummary } from '@kith/content';
 import {
   fears,
   nameOf,
+  shopCatalogue,
   zonesOf,
   type EntityId,
   type GameEvent,
@@ -33,7 +34,11 @@ export interface Asked {
   readonly until: number;
 }
 
-function toastFor(world: World, event: GameEvent): string | null {
+function toastFor(
+  world: World,
+  registry: Registry,
+  event: GameEvent,
+): string | null {
   const name = (id: EntityId) => nameOf(world.entities[id]?.state) || id;
   const n = name(event.actor);
   switch (event.type) {
@@ -61,6 +66,14 @@ function toastFor(world: World, event: GameEvent): string | null {
       return `${n} hatched!`;
     case 'eggLaid':
       return `${n} made an egg!`;
+    case 'shelterDamaged':
+      return 'A storm damaged a shelter.';
+    case 'bridgeRaised':
+      return 'A storm raised the bridge.';
+    case 'bought': {
+      const item = shopCatalogue(registry).find((i) => i.sku === event.sku);
+      return `Bought: ${(item?.label ?? event.sku).toLowerCase()}`;
+    }
     default:
       return null;
   }
@@ -113,10 +126,11 @@ export class Notices {
     events: readonly GameEvent[],
     now: number,
   ): void {
-    const language = registry.types.get('kith')?.language;
     for (const event of events) {
-      const text = toastFor(world, event);
+      const text = toastFor(world, registry, event);
       if (text !== null) this.toast(text, now);
+      const actor = world.entities[event.actor];
+      const language = actor && registry.types.get(actor.type)?.language;
       if (event.type === 'understood' && event.obeyed && language) {
         this.obeyed.set(event.actor, {
           verb: event.verb,

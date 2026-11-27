@@ -1,4 +1,4 @@
-import { buy, shopCatalogue, type Registry } from '@kith/engine';
+import { adopt, buy, type Registry } from '@kith/engine';
 import type { Action, Tab } from './blocks.js';
 import type { Controls, Moment } from './controls.js';
 import { kithOf } from './labels.js';
@@ -47,10 +47,16 @@ export function perform(action: Action, host: Host): void {
   }
   if (m === null) return;
   switch (action.kind) {
-    case 'tickle':
-      return controls.tickle();
+    case 'tickle': {
+      controls.tickle(m);
+      const kith = kithOf(m.world, host.registry, m.world.selectedKith);
+      if (kith?.asleep === true) {
+        notices.toast(`${kith.name} stirs in its sleep.`, m.now);
+      }
+      return;
+    }
     case 'scold':
-      return controls.scold();
+      return controls.scold(m);
     case 'select':
       return controls.select(action.kith);
     case 'rename':
@@ -61,20 +67,17 @@ export function perform(action: Action, host: Host): void {
       if (selected?.alive !== true) controls.select(action.kith);
       return;
     }
-    case 'adopt':
+    case 'adopt': {
+      const x = controls.handX(m.now, m.cam);
+      const result = adopt(m.world, host.registry, action.sku, x);
+      if (!result.ok) return notices.toast(refusalText(result.reason), m.now);
       return controls.adopt(m, action.sku);
+    }
     case 'buy': {
       const x = controls.handX(m.now, m.cam);
       const result = buy(m.world, host.registry, action.sku, x);
       if (!result.ok) return notices.toast(refusalText(result.reason), m.now);
-      controls.buy(m, action.sku);
-      const item = shopCatalogue(host.registry).find(
-        (i) => i.sku === action.sku,
-      );
-      return notices.toast(
-        `Bought: ${(item?.label ?? action.sku).toLowerCase()}`,
-        m.now,
-      );
+      return controls.buy(m, action.sku);
     }
   }
 }

@@ -14,17 +14,13 @@ function page(world: World) {
   const controls = new Controls(registry);
   const notices = new Notices();
   notices.start(world, registry);
+  const shown = new Presentation();
   const asked: unknown[] = [];
   const host: Host = {
     registry,
     controls,
     notices,
-    moment: () => ({
-      world,
-      cam: camera(centredOn(400)),
-      shown: new Presentation(),
-      now: 0,
-    }),
+    moment: () => ({ world, cam: camera(centredOn(400)), shown, now: 0 }),
     skip: (hours) => asked.push({ skip: hours }),
     setSpeed: (times) => asked.push({ speed: times }),
     startOver: () => asked.push('startOver'),
@@ -34,20 +30,32 @@ function page(world: World) {
     perform(action, host);
     return controls.take();
   };
-  return { run, notices, asked };
+  return { run, notices, shown, asked };
 }
 
 /** Mid-view, where purchases land while the hand is away. */
 const X = 400;
 
 describe('performing', () => {
-  it('turns care into commands for the selected Kith', () => {
-    const { run } = page(fixture());
+  it('turns care into commands for the selected Kith, shown over it', () => {
+    const { run, shown } = page(fixture());
     expect(run({ kind: 'tickle' })).toEqual([{ type: 'tickle' }]);
     expect(run({ kind: 'scold' })).toEqual([{ type: 'scold' }]);
+    expect(shown.fx.map((f) => [f.text, f.x])).toEqual([
+      ['♥', 294],
+      ['!', 297],
+    ]);
     expect(run({ kind: 'select', kith: 'Moss' })).toEqual([
       { type: 'select', kith: 'Moss' },
     ]);
+  });
+
+  it('tells when a tickle stirs a sleeping Kith', () => {
+    const { run, notices } = page(
+      fixture((w) => withState(w, 'Pip', { asleep: true })),
+    );
+    run({ kind: 'tickle' });
+    expect(notices.current(0)).toBe('Pip stirs in its sleep.');
   });
 
   it('asks for a new name, then names it', () => {
@@ -67,12 +75,12 @@ describe('performing', () => {
     ]);
   });
 
-  it('buys what the player can afford, and says so', () => {
+  it('buys what the player can afford, leaving the engine to tell of it', () => {
     const { run, notices } = page(fixture());
     expect(run({ kind: 'buy', sku: 'cake' })).toEqual([
       { type: 'buy', sku: 'cake', x: X },
     ]);
-    expect(notices.current(0)).toBe('Bought: seed cake');
+    expect(notices.current(0)).toBeNull();
   });
 
   it('says why the shop refused, and buys nothing', () => {
@@ -82,11 +90,22 @@ describe('performing', () => {
     expect(notices.current(0)).toBe('Not enough coins.');
   });
 
-  it('places a free egg where the player is', () => {
-    const { run } = page(fixture());
+  it('places a free egg where the player is, once no Kith is left', () => {
+    const gone = fixture(
+      (w) => withState(w, 'Pip', { alive: false }),
+      (w) => withState(w, 'Moss', { alive: false }),
+    );
+    const { run, notices } = page(gone);
     expect(run({ kind: 'adopt', sku: 'egg' })).toEqual([
       { type: 'adopt', sku: 'egg', x: X },
     ]);
+    expect(notices.current(0)).toBeNull();
+  });
+
+  it('says so when no free egg can be placed, and places none', () => {
+    const { run, notices } = page(fixture());
+    expect(run({ kind: 'adopt', sku: 'egg' })).toEqual([]);
+    expect(notices.current(0)).toBe('You can’t buy that now.');
   });
 
   it('leaves the page’s own changes to it', () => {

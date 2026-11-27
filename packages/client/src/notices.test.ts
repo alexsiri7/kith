@@ -80,6 +80,17 @@ describe('toasts', () => {
       'Pip hatched!',
       'Moss made an egg!',
     ]);
+    expect(
+      told([
+        { type: 'shelterDamaged', actor: 'storm', target: 'shelter' },
+        { type: 'bridgeRaised', actor: 'storm', target: 'river' },
+        { type: 'bought', actor: 'cake', sku: 'cake' },
+      ]),
+    ).toEqual([
+      'A storm damaged a shelter.',
+      'A storm raised the bridge.',
+      'Bought: seed cake',
+    ]);
   });
 
   it('show one at a time, each for its while, and never the same twice', () => {
@@ -120,6 +131,14 @@ describe('toasts', () => {
     expect(notices.current(0)).toBeNull();
     expect(notices.nextDialog()).toMatchObject({ kind: 'homecoming' });
   });
+
+  it('keep a wariness learned while away untold, then and on return', () => {
+    const notices = started();
+    const wary = withState(WORLD, 'Pip', { opinions: { river: -1 } });
+    notices.caughtUp(wary, registry, [], NOON - 3_600_000);
+    notices.observe(wary, registry, [], 0);
+    expect(notices.current(0)).toBeNull();
+  });
 });
 
 describe('dialogs', () => {
@@ -145,6 +164,16 @@ describe('dialogs', () => {
       notices.closeDialog();
     }
     expect(asked).toEqual(['memorial', 'eggName', 'homecoming']);
+  });
+
+  it('ask the player’s own questions after those already waiting', () => {
+    const notices = started();
+    const died: GameEvent = { type: 'died', actor: 'Moss', cause: 'cold' };
+    notices.observe(WORLD, registry, [died], 0);
+    notices.ask({ kind: 'rename', kith: 'Pip' });
+    expect(notices.nextDialog()).toMatchObject({ kind: 'memorial' });
+    notices.closeDialog();
+    expect(notices.nextDialog()).toEqual({ kind: 'rename', kith: 'Pip' });
   });
 
   it('remember the commands a Kith obeyed, until they wear off', () => {

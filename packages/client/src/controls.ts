@@ -262,12 +262,16 @@ export class Controls {
       : `Say its friend's name, ${name}`;
   }
 
-  tickle(): void {
+  /** Tickles the selected Kith; a heart rises over it. */
+  tickle(m: Moment): void {
     this.queue.push({ type: 'tickle' });
+    this.floatOverSelected(m, '♥', -6, 90, '#e0567a');
   }
 
-  scold(): void {
+  /** Scolds the selected Kith; a mark rises over it. */
+  scold(m: Moment): void {
     this.queue.push({ type: 'scold' });
+    this.floatOverSelected(m, '!', -3, 95, '#d9534f');
   }
 
   select(kith: EntityId): void {
@@ -336,9 +340,19 @@ export class Controls {
     } else if ((kith.state as Mind).stage === 'egg') {
       m.shown.floatUp('♡', kith.x - 6, GROUND - 55, '#f2c14e', m.now);
     } else {
-      this.tickle();
-      m.shown.floatUp('♥', kith.x - 6, GROUND - 90, '#e0567a', m.now);
+      this.tickle(m);
     }
+  }
+
+  private floatOverSelected(
+    m: Moment,
+    text: string,
+    dx: number,
+    above: number,
+    colour: string,
+  ): void {
+    const kith = m.world.selectedKith && m.world.entities[m.world.selectedKith];
+    if (kith) m.shown.floatUp(text, kith.x + dx, GROUND - above, colour, m.now);
   }
 
   private kick(id: EntityId, dir: -1 | 1, realSpeed: number): void {
