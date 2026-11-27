@@ -344,8 +344,8 @@ describe('buttons', () => {
   it('tickle, scold, select, rename and buy', () => {
     const hand = player(400);
     const { controls } = hand;
-    controls.tickle();
-    controls.scold();
+    controls.tickle(hand.m());
+    controls.scold(hand.m());
     controls.select('Moss');
     controls.rename('egg-1', '  Bean ');
     controls.rename('egg-1', ' ');

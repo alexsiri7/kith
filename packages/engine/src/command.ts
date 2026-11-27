@@ -29,6 +29,8 @@ export type Command =
   /** Puts down what the player holds, or drops a structure clear of zones. */
   | { readonly type: 'place'; readonly entity: EntityId; readonly x: number }
   | { readonly type: 'buy'; readonly sku: string; readonly x: number }
+  /** Places a shop item free of charge when none of its type is left, as the death memorial's new egg. */
+  | { readonly type: 'adopt'; readonly sku: string; readonly x: number }
   | { readonly type: 'use'; readonly entity: EntityId; readonly verb: string }
   | { readonly type: 'select'; readonly kith: EntityId }
   | { readonly type: 'rename'; readonly kith: EntityId; readonly name: string }

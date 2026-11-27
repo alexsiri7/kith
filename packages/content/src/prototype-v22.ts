@@ -14,7 +14,25 @@ import {
   type World,
 } from '@kith/engine';
 import { z } from 'zod';
-import { KITH_STAGES, NEEDS, TREE_X } from './entity-types.js';
+import {
+  BOARD_X,
+  BUSH_BERRIES,
+  BUSH_X,
+  BUTTERFLY_XS,
+  CACTUS_X,
+  CARROT_GROWTH,
+  CARROT_XS,
+  FOOD_MACHINE_X,
+  HILL_X,
+  HIVE_X,
+  KITH_STAGES,
+  LEVER_X,
+  MUSIC_X,
+  NEEDS,
+  RIVER_X,
+  SHELTER_X,
+  TREE_X,
+} from './entity-types.js';
 import { registry } from './registry.js';
 
 const ITEM_TYPES: Readonly<Record<string, TypeId>> = {
@@ -27,12 +45,6 @@ const ITEM_TYPES: Readonly<Record<string, TypeId>> = {
   shroomB: 'mushroom-brown',
   shroomR: 'mushroom-red',
 };
-
-/** Where the prototype's fixed landmarks stand; `RIVER` spans x 1180 to 1300. */
-const RIVER_X = 1240;
-const LEVER_X = 1135;
-const CACTUS_X = 2090;
-const HILL_X = 2250;
 
 /** The prototype's `objVal` keys, by the type each is an opinion of. */
 const OPINION_TYPES = {
@@ -143,12 +155,12 @@ export const prototypeSave = z.object({
   bridge: z.boolean(),
   shelters: z
     .array(z.object({ x: z.number(), integ: z.number() }))
-    .default([{ x: 95, integ: 1 }]),
-  patch: z.array(z.number()).default([1, 0.55, 0.2]),
-  patchX: z.array(z.number()).default([470, 515, 560]),
+    .default([{ x: SHELTER_X, integ: 1 }]),
+  patch: z.array(z.number()).default([...CARROT_GROWTH]),
+  patchX: z.array(z.number()).default([...CARROT_XS]),
   bushes: z
     .array(z.object({ x: z.number(), n: z.number() }))
-    .default([{ x: 1520, n: 2 }]),
+    .default([{ x: BUSH_X, n: BUSH_BERRIES }]),
   fauna: z
     .object({
       hive: z.object({ x: z.number(), honey: z.number(), anger: z.number() }),
@@ -160,13 +172,13 @@ export const prototypeSave = z.object({
       butterflies: z.array(z.object({ x: z.number() })),
     })
     .default({
-      hive: { x: 1060, honey: 2, anger: 0 },
+      hive: { x: HIVE_X, honey: 2, anger: 0 },
       squirrel: { x: TREE_X, up: false, upUntil: 0 },
-      butterflies: [{ x: 700 }, { x: 2150 }],
+      butterflies: BUTTERFLY_XS.map((x) => ({ x })),
     }),
   pos: z
     .object({ board: z.number(), music: z.number(), vendor: z.number() })
-    .default({ board: 830, music: 970, vendor: 1760 }),
+    .default({ board: BOARD_X, music: MUSIC_X, vendor: FOOD_MACHINE_X }),
   vendor: z.object({ stock: z.number() }).default({ stock: 3 }),
   musicUntil: z.number().default(0),
 });
