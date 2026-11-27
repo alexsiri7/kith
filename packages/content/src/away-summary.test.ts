@@ -73,6 +73,7 @@ describe('awaySummary', () => {
       { type: 'avoided', actor: 'mo', target: 'river' },
       { type: 'forgotWord', actor: 'mo', word: 'cake' },
       { type: 'forgotWord', actor: 'mo', word: 'river' },
+      { type: 'forgotWord', actor: 'mo', word: 'cake' },
       { type: 'eggLaid', actor: 'pip', target: 'egg' },
       { type: 'ate', actor: 'bo', target: 'cake-3' },
       { type: 'fellIn', actor: 'bo', target: 'river' },

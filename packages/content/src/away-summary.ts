@@ -17,7 +17,7 @@ type Counted = (type: GameEvent['type']) => number;
 const times = (n: number) => `${n} time${n > 1 ? 's' : ''}`;
 
 /** What one Kith got up to, in the prototype's words and order. */
-function doings(n: Counted, forgot: readonly string[]): string[] {
+function doings(n: Counted, forgot: ReadonlySet<string>): string[] {
   const bits: string[] = [];
   if (n('hatch')) bits.push('hatched');
   if (n('ate')) bits.push(`ate ${times(n('ate'))}`);
@@ -36,8 +36,8 @@ function doings(n: Counted, forgot: readonly string[]): string[] {
     );
   }
   if (n('avoided')) bits.push("stopped itself at the river's edge");
-  if (forgot.length > 0) {
-    bits.push(`forgot ${forgot.map((word) => `"${word}"`).join(', ')}`);
+  if (forgot.size > 0) {
+    bits.push(`forgot ${[...forgot].map((word) => `"${word}"`).join(', ')}`);
   }
   return bits;
 }
@@ -93,8 +93,8 @@ export function awaySummary(
     if (kith.type !== 'kith') continue;
     const own = events.filter((e) => e.actor === kith.id);
     const name = nameOf(world, kith.id);
-    const forgot = own.flatMap((e) =>
-      e.type === 'forgotWord' ? [e.word] : [],
+    const forgot = new Set(
+      own.flatMap((e) => (e.type === 'forgotWord' ? [e.word] : [])),
     );
     const bits = doings(count(own), forgot);
     if (bits.length > 0) lines.push(`${name} ${joined(bits)}.`);
