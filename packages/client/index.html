@@ -2,57 +2,173 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
     <title>Kith</title>
-    <style>
-      body {
-        margin: 0;
-        background: #1d2622;
-      }
-      #world {
-        display: block;
-        width: min(100%, 1200px, 100dvh * 800 / 440);
-        margin: 0 auto;
-        touch-action: none;
-      }
-      #talk {
-        display: flex;
-        gap: 8px;
-        width: min(100%, 1200px, 100dvh * 800 / 440);
-        margin: 8px auto;
-        box-sizing: border-box;
-        padding: 0 8px;
-      }
-      #talk input,
-      #talk button {
-        font-size: 16px;
-        padding: 8px 12px;
-        border-radius: 8px;
-        border: 1px solid #4a5a52;
-      }
-      #talk input {
-        flex: 1;
-        min-width: 0;
-      }
-      #talk input:focus-visible,
-      #talk button:focus-visible {
-        outline: 2px solid #f2c14e;
-        outline-offset: 2px;
-      }
-    </style>
   </head>
   <body>
-    <canvas id="world"></canvas>
-    <form id="talk" autocomplete="off">
-      <input
-        id="msg"
-        type="text"
-        maxlength="120"
-        placeholder="Say something"
-        aria-label="Say something"
-      />
-      <button type="submit">Say</button>
-    </form>
+    <main>
+      <header>
+        <div class="mark" aria-label="Kith">Kith</div>
+        <div class="who">
+          <strong id="kith-name"></strong><span id="kith-age"></span>
+        </div>
+        <div class="purse" title="Coins">
+          <span class="coin" aria-hidden="true"></span
+          ><span id="coins" aria-label="Coins">0</span>
+        </div>
+      </header>
+      <div id="roster" class="roster" role="group" aria-label="Your Kith"></div>
+      <div class="stage">
+        <canvas
+          id="world"
+          aria-label="The garden. Tap your Kith to tickle it, drag food and the ball."
+        ></canvas>
+        <div class="status">
+          <span id="kith-doing"></span><span id="now"></span>
+        </div>
+      </div>
+      <p id="why" class="why" aria-live="off"></p>
+      <form id="talk" autocomplete="off">
+        <input
+          id="msg"
+          type="text"
+          maxlength="120"
+          placeholder="Say something"
+          aria-label="Say something"
+        />
+        <button type="submit">Say</button>
+      </form>
+      <nav class="tabs" role="tablist" aria-label="Panels">
+        <button
+          type="button"
+          role="tab"
+          aria-controls="panel"
+          data-tab="care"
+          data-action='{"kind":"tab","tab":"care"}'
+        >
+          Care
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-controls="panel"
+          data-tab="shop"
+          data-action='{"kind":"tab","tab":"shop"}'
+        >
+          Shop
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-controls="panel"
+          data-tab="weather"
+          data-action='{"kind":"tab","tab":"weather"}'
+        >
+          Weather
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-controls="panel"
+          data-tab="words"
+          data-action='{"kind":"tab","tab":"words"}'
+        >
+          Words
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-controls="panel"
+          data-tab="mind"
+          data-action='{"kind":"tab","tab":"mind"}'
+        >
+          Mind
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-controls="panel"
+          data-tab="brain"
+          data-action='{"kind":"tab","tab":"brain"}'
+        >
+          Brain
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-controls="panel"
+          data-tab="memories"
+          data-action='{"kind":"tab","tab":"memories"}'
+        >
+          Memories
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-controls="panel"
+          data-tab="time"
+          data-action='{"kind":"tab","tab":"time"}'
+        >
+          Time
+        </button>
+      </nav>
+      <section id="panel" role="tabpanel" aria-live="off"></section>
+    </main>
+    <dialog id="two-eggs" aria-labelledby="two-eggs-title">
+      <form method="dialog" autocomplete="off">
+        <h2 id="two-eggs-title">Two eggs, left in your care</h2>
+        <p class="muted">
+          They hatch in under a minute and live about two weeks, whether or not
+          you're here. Teach them words, keep them fed and sheltered, and plan
+          for the weather before you leave. Tock the robot lives in the garden
+          too, and looks after them with your coins when you're away.
+        </p>
+        <label for="player-name">Your name</label>
+        <input
+          id="player-name"
+          type="text"
+          maxlength="16"
+          placeholder="What it will learn to call you"
+          aria-describedby="player-name-error"
+        />
+        <p class="err" id="player-name-error" hidden>
+          Enter your name so your Kith can learn it.
+        </p>
+        <label for="first-egg">First egg</label>
+        <input id="first-egg" type="text" maxlength="16" />
+        <label for="second-egg">Second egg</label>
+        <input id="second-egg" type="text" maxlength="16" />
+        <div class="row"><button type="submit">Place the eggs</button></div>
+      </form>
+    </dialog>
+    <dialog id="away" aria-labelledby="away-title">
+      <form method="dialog">
+        <h2 id="away-title"></h2>
+        <ul></ul>
+        <div class="row"><button type="submit"></button></div>
+      </form>
+    </dialog>
+    <dialog id="death" aria-labelledby="death-title">
+      <form method="dialog">
+        <h2 id="death-title"></h2>
+        <p class="cause"></p>
+        <ol></ol>
+        <div class="row"><button type="submit"></button></div>
+      </form>
+    </dialog>
+    <dialog id="name-egg" aria-labelledby="name-egg-title">
+      <form method="dialog" autocomplete="off">
+        <h2 id="name-egg-title"></h2>
+        <p class="muted"></p>
+        <label for="egg-name">Its name</label>
+        <input id="egg-name" type="text" maxlength="16" />
+        <div class="row"><button type="submit">Name it</button></div>
+      </form>
+    </dialog>
+    <div id="toast" role="status" aria-live="polite" hidden></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

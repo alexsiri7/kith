@@ -285,6 +285,11 @@ export class Controls {
     this.queue.push({ type: 'buy', sku, x: this.handX(m.now, m.cam) });
   }
 
+  /** Places a free `sku` where `buy` would, once none of its type is left. */
+  adopt(m: Moment, sku: string): void {
+    this.queue.push({ type: 'adopt', sku, x: this.handX(m.now, m.cam) });
+  }
+
   private hitAt(m: Moment, p: ViewPoint): Hit | null {
     const sky = m.shown.pointing?.in === 'sky';
     const scene = sceneOf(m.world, this.registry, m.now, sky);

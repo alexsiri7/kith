@@ -1,0 +1,80 @@
+import { buy, shopCatalogue, type Registry } from '@kith/engine';
+import type { Action, Tab } from './blocks.js';
+import type { Controls, Moment } from './controls.js';
+import { kithOf } from './labels.js';
+import type { Notices } from './notices.js';
+
+/** What actions reach beyond commands: the page's garden, clock and tabs. */
+export interface Host {
+  readonly registry: Registry;
+  readonly controls: Controls;
+  readonly notices: Notices;
+  /** The world as drawn now, or null before a garden begins. */
+  moment(): Moment | null;
+  skip(hours: number): void;
+  setSpeed(times: number): void;
+  startOver(): void;
+  setTab(tab: Tab): void;
+}
+
+/** Why the shop refused, in the player's words, from the engine's reason. */
+function refusalText(reason: string): string {
+  if (reason.startsWith('cannot afford')) return 'Not enough coins.';
+  if (reason.startsWith('too many'))
+    return 'There’s no room for more of those.';
+  if (reason.startsWith('nowhere clear'))
+    return 'There’s nowhere clear to put it.';
+  if (reason.startsWith('no ')) return 'There’s nothing to use that on yet.';
+  return 'You can’t buy that now.';
+}
+
+/**
+ * Carries out what the player asked for: a command for the next step, or a
+ * change to the page. It never writes the world.
+ */
+export function perform(action: Action, host: Host): void {
+  const { controls, notices } = host;
+  const m = host.moment();
+  switch (action.kind) {
+    case 'tab':
+      return host.setTab(action.tab);
+    case 'skip':
+      return host.skip(action.hours);
+    case 'speed':
+      return host.setSpeed(action.times);
+    case 'startOver':
+      return host.startOver();
+  }
+  if (m === null) return;
+  switch (action.kind) {
+    case 'tickle':
+      return controls.tickle();
+    case 'scold':
+      return controls.scold();
+    case 'select':
+      return controls.select(action.kith);
+    case 'rename':
+      return notices.ask({ kind: 'rename', kith: action.kith });
+    case 'name': {
+      controls.rename(action.kith, action.name);
+      const selected = kithOf(m.world, host.registry, m.world.selectedKith);
+      if (selected?.alive !== true) controls.select(action.kith);
+      return;
+    }
+    case 'adopt':
+      return controls.adopt(m, action.sku);
+    case 'buy': {
+      const x = controls.handX(m.now, m.cam);
+      const result = buy(m.world, host.registry, action.sku, x);
+      if (!result.ok) return notices.toast(refusalText(result.reason), m.now);
+      controls.buy(m, action.sku);
+      const item = shopCatalogue(host.registry).find(
+        (i) => i.sku === action.sku,
+      );
+      return notices.toast(
+        `Bought: ${(item?.label ?? action.sku).toLowerCase()}`,
+        m.now,
+      );
+    }
+  }
+}
