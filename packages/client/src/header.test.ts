@@ -3,7 +3,14 @@ import type { Act, World } from '@kith/engine';
 import { describe, expect, it } from 'vitest';
 import { fixture, withState } from './fixture-worlds.js';
 import { NOON } from './gallery.js';
-import { headerView, rosterView, statusView, whyLine } from './header.js';
+import {
+  headerView,
+  rosterView,
+  statusView,
+  whyLine,
+  wishReason,
+} from './header.js';
+import { kithOf } from './labels.js';
 import type { Asked } from './notices.js';
 
 const NONE = new Map<string, Asked>();
@@ -77,6 +84,19 @@ describe('the why line', () => {
     );
   });
 
+  it('keeps the names of those it goes to as they are', () => {
+    const going: Act = {
+      ...playing(),
+      verb: 'social',
+      target: { kind: 'entity', id: 'Moss' },
+      type: 'kith',
+      category: 'kith',
+    };
+    const world = pip({ act: going });
+    expect(statusView(world, registry).doing).toBe('Going to Moss');
+    expect(why(world)).toBe('bored → going to Moss');
+  });
+
   it('says when it sleeps, struggles in the river, or is an egg', () => {
     expect(why(pip({ asleep: true }))).toBe('tired → sleeping');
     expect(
@@ -124,5 +144,52 @@ describe('the why line', () => {
     expect(why(biased({ strength: 2, until: NOON - 1 }))).toBe(
       'bored → playing with the ball',
     );
+  });
+
+  it('says you asked only for the act asked for, while it lasts', () => {
+    const world = biased({});
+    const otherVerb = new Map([['Pip', { verb: 'eat', until: NOON + 60_000 }]]);
+    expect(why(world, otherVerb)).toBe('Tock said so → playing with the ball');
+    const wornOff = new Map([['Pip', { verb: 'play', until: NOON }]]);
+    expect(why(world, wornOff)).toBe('Tock said so → playing with the ball');
+  });
+
+  it('is not steered by a bias aimed at something else', () => {
+    const asked = new Map([['Pip', { verb: 'play', until: NOON + 60_000 }]]);
+    expect(why(biased({ target: 'doll' }), asked)).toBe(
+      'bored → playing with the ball',
+    );
+  });
+});
+
+describe('a wish’s reason', () => {
+  const wish = { verb: 'play', target: 'ball' } as const;
+  const reason = (change: Readonly<Record<string, unknown>>) => {
+    const world = pip({ opinions: { ball: 0.5 }, ...change });
+    return wishReason(world, registry, kithOf(world, registry, 'Pip')!, wish);
+  };
+
+  it('is its strongest belief about the thing or the doing', () => {
+    const belief = (about: string, text: string, strength: number) => ({
+      about,
+      feel: 0.5,
+      text,
+      strength,
+    });
+    expect(
+      reason({
+        beliefs: [
+          belief('ball', 'balls bounce', 0.4),
+          belief('play', 'playing is the best', 0.7),
+          belief('bees', 'bees sting', 0.9),
+          belief('ball', 'balls roll away', 0.2),
+        ],
+      }),
+    ).toBe('playing is the best');
+  });
+
+  it('is what it thinks of that kind of thing, without a belief', () => {
+    expect(reason({ beliefs: [] })).toBe('loves it');
+    expect(reason({ opinions: {} })).toBe('it wants to');
   });
 });

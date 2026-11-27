@@ -7,6 +7,7 @@ import {
   greeting,
   homecomingView,
   memorialView,
+  suggestNames,
 } from './dialogs.js';
 import { fixture, withState } from './fixture-worlds.js';
 import { NOON } from './gallery.js';
@@ -29,6 +30,11 @@ const egg = (parents: readonly string[]) => (world: World) =>
   );
 
 describe('naming eggs', () => {
+  it('suggests two different names for the first two eggs', () => {
+    const draws = [0.25, 0.25, 0.25, 0.75];
+    expect(suggestNames(() => draws.shift()!)).toEqual(['Tansy', 'Fen']);
+  });
+
   it('tells who made the egg and when it hatches', () => {
     const view = eggNameView(
       fixture(egg(['Pip', 'Moss'])),
@@ -112,6 +118,10 @@ describe('coming home', () => {
       title: 'You were away 6.0 hours',
       button: 'Back to the egg',
     });
+    const dead = fixture((w) => withState(w, 'Pip', { alive: false }));
+    expect(homecomingView(dead, registry, { hours: 6, lines: [] }).button).toBe(
+      'Back to the garden',
+    );
   });
 
   it('greets the player by the word it knows for them', () => {

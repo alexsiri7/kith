@@ -490,16 +490,10 @@ export function memories(world: World): Block[] {
   ];
 }
 
-export function time(
-  world: World,
-  registry: Registry,
-  id: EntityId | null,
-  ctx: PanelContext,
-): Block[] {
-  const name = nameOrYours(kithOf(world, registry, id));
+export function time(world: World, ctx: PanelContext): Block[] {
   return [
     hint(
-      `A garden day lasts ${dayHours(world)} real hours, and ${name} lives about two real weeks. Test controls below: skipping time counts as being away.`,
+      `A garden day lasts ${dayHours(world)} real hours. Test controls below: skipping time counts as being away.`,
     ),
     {
       kind: 'buttons',
@@ -551,6 +545,6 @@ export function panelOf(
     case 'memories':
       return memories(world);
     case 'time':
-      return time(world, registry, id, ctx);
+      return time(world, ctx);
   }
 }

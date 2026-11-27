@@ -214,6 +214,27 @@ describe('Brain', () => {
     for (const s of scores) expect(html).toContain(s.score.toFixed(2));
   });
 
+  it('names each option it weighed, with a bar to the best', () => {
+    const world = fixture((w) =>
+      withState(w, 'Pip', {
+        lastScores: [
+          { verb: 'eat', target: 'carrot-1', score: 0.8 },
+          { verb: 'approach', target: 'player', score: 0.4 },
+          { verb: 'social', target: 'Moss', score: 0.2 },
+          { verb: 'wander', target: null, score: -0.1 },
+        ],
+      }),
+    );
+    const { blocks } = drawn(world, (w) => brain(w, registry, 'Pip', CTX));
+    const [table] = of(blocks, 'scores');
+    expect(table!.rows.map((r) => [r.label, r.width])).toEqual([
+      ['Eat a carrot', 100],
+      ['Come to you', 50],
+      ['Go to Moss', 25],
+      ['Wander', 3],
+    ]);
+  });
+
   it('shows habits by strength, and when the river stops it at the bank', () => {
     const world = fixture((w) =>
       withState(w, 'Pip', {
@@ -281,9 +302,7 @@ describe('Memories', () => {
 
 describe('Time', () => {
   it('skips 1, 6 and 24 hours, and presses the speed it runs at', () => {
-    const { blocks } = drawn(fixture(), (w) =>
-      time(w, registry, 'Pip', { ...CTX, speed: 60 }),
-    );
+    const { blocks } = drawn(fixture(), (w) => time(w, { ...CTX, speed: 60 }));
     const [skips, speeds, reset] = of(blocks, 'buttons');
     expect(skips!.buttons.map((b) => b.action)).toEqual([
       { kind: 'skip', hours: 1 },

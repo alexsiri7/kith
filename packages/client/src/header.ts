@@ -142,7 +142,8 @@ export function whyLine(
     (act.before[act.need] ?? 0) <= 0.3
       ? 'content'
       : `${level > 0.75 ? 'very ' : ''}${needAdjective(act.need)}`;
-  const doing = doingOf(world, registry, id).toLowerCase();
+  const said = doingOf(world, registry, id);
+  const doing = said.charAt(0).toLowerCase() + said.slice(1);
   const bias = steeringBias(kith, now);
   if (bias === undefined) return { name, text: `${mood} → ${doing}` };
   if (bias.wish === true) {
