@@ -24,6 +24,25 @@ export interface PageHost extends Host {
 /** The panel re-renders at most this often, in real ms, unless asked sooner. */
 const PANEL_MS = 1_000;
 
+/** The tab a tab button opens, from the action it performs. */
+function tabOf(button: HTMLElement): Tab {
+  const action = JSON.parse(button.dataset.action!) as Action;
+  if (action.kind !== 'tab')
+    throw new Error('Kith needs tab buttons to open tabs');
+  return action.tab;
+}
+
+/**
+ * Keeps `dialog` open while `waiting`. Escape is refused, but a browser may
+ * close a modal anyway on a repeated press, so it is opened again.
+ */
+function keepOpen(dialog: HTMLDialogElement, waiting: () => boolean): void {
+  dialog.addEventListener('cancel', (e) => e.preventDefault());
+  dialog.addEventListener('close', () => {
+    if (waiting()) dialog.showModal();
+  });
+}
+
 function find<T extends Element>(root: ParentNode, selector: string): T {
   const element = root.querySelector<T>(selector);
   if (element === null) throw new Error(`Kith needs ${selector} on the page`);
@@ -45,6 +64,13 @@ export class Page {
     readonly action: Action | null;
   } | null = null;
   private suggested: [string, string] = ['', ''];
+  /** Whether the intro still waits for the player's names. */
+  private naming = false;
+  /**
+   * Whether a pointer is down on a button. Rewriting the button under it
+   * would lose the click, so nothing is rewritten until it lifts.
+   */
+  private holding = false;
   private readonly el;
 
   constructor(
@@ -61,7 +87,9 @@ export class Page {
       now: find(doc, '#now'),
       why: find(doc, '#why'),
       panel: find<HTMLElement>(doc, '#panel'),
-      tabs: [...doc.querySelectorAll<HTMLElement>('.tabs [data-tab]')],
+      tabs: [...doc.querySelectorAll<HTMLElement>('.tabs [data-action]')].map(
+        (button) => ({ button, tab: tabOf(button) }),
+      ),
       toast: find<HTMLElement>(doc, '#toast'),
       intro: find<HTMLDialogElement>(doc, '#two-eggs'),
       away: find<HTMLDialogElement>(doc, '#away'),
@@ -69,9 +97,17 @@ export class Page {
       nameEgg: find<HTMLDialogElement>(doc, '#name-egg'),
     };
     doc.addEventListener('click', (e) => this.pressed(e));
+    doc.addEventListener('pointerdown', (e) => {
+      this.holding =
+        e.target instanceof Element &&
+        e.target.closest('[data-action]') !== null;
+    });
+    for (const type of ['pointerup', 'pointercancel'] as const) {
+      doc.addEventListener(type, () => (this.holding = false));
+    }
     this.wireIntro();
     for (const dialog of [this.el.away, this.el.death, this.el.nameEgg]) {
-      dialog.addEventListener('cancel', (e) => e.preventDefault());
+      keepOpen(dialog, () => this.asking !== null);
       dialog.addEventListener('submit', (e) => {
         e.preventDefault();
         this.answered();
@@ -81,7 +117,7 @@ export class Page {
 
   /** Whether a dialog waits for an answer, so the garden holds still. */
   get busy(): boolean {
-    return this.el.intro.open || this.asking !== null;
+    return this.naming || this.asking !== null;
   }
 
   setTab(tab: Tab): void {
@@ -96,6 +132,7 @@ export class Page {
     for (const input of form.querySelectorAll('input')) input.value = '';
     find<HTMLInputElement>(form, '#first-egg').placeholder = this.suggested[0];
     find<HTMLInputElement>(form, '#second-egg').placeholder = this.suggested[1];
+    this.naming = true;
     if (!form.open) form.showModal();
   }
 
@@ -126,13 +163,13 @@ export class Page {
     this.write(el.now, esc(status.clock));
     const why = whyLine(world, registry, world.selectedKith, notices.asked);
     this.write(el.why, whyHtml(why));
-    for (const tab of el.tabs) {
-      const selected = String(tab.dataset.tab === this.tab);
-      if (tab.getAttribute('aria-selected') !== selected) {
-        tab.setAttribute('aria-selected', selected);
+    for (const { button, tab } of el.tabs) {
+      const selected = String(tab === this.tab);
+      if (button.getAttribute('aria-selected') !== selected) {
+        button.setAttribute('aria-selected', selected);
       }
     }
-    if (now - this.panelAt >= PANEL_MS) {
+    if (!this.holding && now - this.panelAt >= PANEL_MS) {
       this.panelAt = now;
       const blocks = panelOf(this.tab, world, registry, {
         asked: notices.asked,
@@ -150,7 +187,7 @@ export class Page {
 
   /** Writes `html` into `element` only when it changed. */
   private write(element: Element, html: string): void {
-    if (this.painted.get(element) === html) return;
+    if (this.holding || this.painted.get(element) === html) return;
     this.painted.set(element, html);
     element.innerHTML = html;
   }
@@ -183,7 +220,7 @@ export class Page {
     const form = this.el.intro;
     const name = find<HTMLInputElement>(form, '#player-name');
     const error = find<HTMLElement>(form, '#player-name-error');
-    form.addEventListener('cancel', (e) => e.preventDefault());
+    keepOpen(form, () => this.naming);
     name.addEventListener('input', () => (error.hidden = true));
     form.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -198,6 +235,7 @@ export class Page {
         find<HTMLInputElement>(form, '#first-egg').value,
         find<HTMLInputElement>(form, '#second-egg').value,
       ] as const;
+      this.naming = false;
       form.close();
       this.host.begin(player, eggNames(typed, this.suggested));
       this.panelAt = -Infinity;
@@ -251,6 +289,7 @@ export class Page {
   private answered(): void {
     const asking = this.asking;
     if (asking === null) return;
+    this.asking = null;
     const { dialog } = asking;
     if (dialog.kind === 'eggName' || dialog.kind === 'rename') {
       const input = find<HTMLInputElement>(this.el.nameEgg, 'input');
@@ -264,7 +303,6 @@ export class Page {
       this.el.away.close();
       this.host.greet();
     }
-    this.asking = null;
     this.host.notices.closeDialog();
     this.panelAt = -Infinity;
   }

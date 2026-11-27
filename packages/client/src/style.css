@@ -508,6 +508,7 @@ dialog ol {
   font-size: 14px;
   z-index: 6;
   max-width: min(90vw, 520px);
+  pointer-events: none;
 }
 #toast[hidden] {
   display: none;
