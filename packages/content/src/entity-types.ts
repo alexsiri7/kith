@@ -96,6 +96,12 @@ export const TREE_X = 380;
 /** The prototype's dock, where Tock potters and buys. */
 export const DOCK_X = 700;
 
+/** Where the prototype's fixed landmarks stand; its river spans x 1180 to 1300. */
+export const RIVER_X = 1240;
+export const LEVER_X = 1135;
+export const CACTUS_X = 2090;
+export const HILL_X = 2250;
+
 /** The prototype's mushroom spots, as offsets from the shade at the tree. */
 export const SHADY_SPOTS = [320, 450, 1950, 2160, 1420].map((x) => x - TREE_X);
 

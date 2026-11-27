@@ -14,7 +14,15 @@ import {
   type World,
 } from '@kith/engine';
 import { z } from 'zod';
-import { KITH_STAGES, NEEDS, TREE_X } from './entity-types.js';
+import {
+  CACTUS_X,
+  HILL_X,
+  KITH_STAGES,
+  LEVER_X,
+  NEEDS,
+  RIVER_X,
+  TREE_X,
+} from './entity-types.js';
 import { registry } from './registry.js';
 
 const ITEM_TYPES: Readonly<Record<string, TypeId>> = {
@@ -27,12 +35,6 @@ const ITEM_TYPES: Readonly<Record<string, TypeId>> = {
   shroomB: 'mushroom-brown',
   shroomR: 'mushroom-red',
 };
-
-/** Where the prototype's fixed landmarks stand; `RIVER` spans x 1180 to 1300. */
-const RIVER_X = 1240;
-const LEVER_X = 1135;
-const CACTUS_X = 2090;
-const HILL_X = 2250;
 
 /** The prototype's `objVal` keys, by the type each is an opinion of. */
 const OPINION_TYPES = {
