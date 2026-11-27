@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { createEntity, type EntityInit, type EntityType } from './entity.js';
 import { createRegistry } from './registry.js';
-import { buy, shopCatalogue, type ShopItem } from './shop.js';
+import { adopt, buy, shopCatalogue, type ShopItem } from './shop.js';
 import { step } from './step.js';
 import { createWorld, type World } from './world.js';
 
@@ -223,6 +223,46 @@ describe('placement', () => {
       ok: false,
       reason: 'no hut to repair',
     });
+  });
+});
+
+describe('adopting', () => {
+  const one = { type: 'thing', x: 100 };
+
+  it('places for free once none it counts is left', () => {
+    const gone = garden({ ...one, id: 'a', state: { alive: false } });
+    const poor = { ...gone, player: { ...gone.player, coins: 0 } };
+    const result = adopt(poor, registry, 'pair', 300);
+    if (!result.ok) throw new Error(result.reason);
+    expect(xsOf(result.world)).toEqual([100, 290, 310]);
+    expect(result.world.player.coins).toBe(0);
+  });
+
+  it('is refused while one it counts lives, or the item places nothing', () => {
+    const lives = garden({ ...one, id: 'a' });
+    expect(adopt(lives, registry, 'pair', 300)).toEqual({
+      ok: false,
+      reason: 'thing still in the garden',
+    });
+    expect(adopt(lives, registry, 'row', 300).ok).toBe(false);
+    expect(adopt(garden(), registry, 'repair', 0)).toEqual({
+      ok: false,
+      reason: 'repair places nothing',
+    });
+  });
+
+  it('is a command, which does nothing when refused', () => {
+    const ctx = {
+      registry,
+      presence: { watching: false },
+      live: true,
+    } as const;
+    const command = { type: 'adopt', sku: 'thing', x: 300 } as const;
+    const placed = step(garden(), 0, [command], ctx);
+    expect(xsOf(placed.world)).toEqual([300]);
+    expect(placed.world.player.coins).toBe(120);
+    const again = step(placed.world, 0, [command], ctx);
+    expect(xsOf(again.world)).toEqual([300]);
   });
 });
 

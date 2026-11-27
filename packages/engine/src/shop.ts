@@ -117,47 +117,43 @@ export function clearCentre(
   });
 }
 
-/**
- * The player buys `sku` at `x`, paying its price from the wallet, or the
- * reason they cannot. A refused purchase costs nothing.
- */
-export function buy(
-  world: World,
+type Bought = Refusal | { readonly ok: true; readonly world: World };
+
+type Placed = Extract<Placement, { kind: 'place' }>;
+
+function itemOf(
   registry: Registry,
   sku: string,
+): { readonly type: EntityType; readonly item: ShopItem } | undefined {
+  for (const type of registry.types.values()) {
+    const item = type.shop?.find((i) => i.sku === sku);
+    if (item !== undefined) return { type, item };
+  }
+  return undefined;
+}
+
+/** How many entities of `type` the placement's limit counts: all, without one. */
+function counted(world: World, type: TypeId, placement: Placed): number {
+  const counting = placement.limit?.counting;
+  return idsOf(world, type).filter(
+    (id) => counting === undefined || test(world, asPlayer(id), counting),
+  ).length;
+}
+
+/** Adds `placement`'s entities of `type` nearest `x` to `world`, or why not. */
+function placeItem(
+  world: World,
+  registry: Registry,
+  type: EntityType,
+  sku: string,
+  placement: Placed,
   x: number,
-): Refusal | { readonly ok: true; readonly world: World } {
-  const refuse = (reason: string): Refusal => ({ ok: false, reason });
-  const type = [...registry.types.values()].find((t) =>
-    t.shop?.some((item) => item.sku === sku),
-  );
-  const item = type?.shop?.find((i) => i.sku === sku);
-  if (type === undefined || item === undefined) {
-    return refuse(`no shop item "${sku}"`);
-  }
-  const paid = spendCoins(world, item.price);
-  if (paid === null) return refuse(`cannot afford ${sku}`);
-  const { placement } = item;
-  const existing = idsOf(world, type.id);
-  if (placement.kind === 'improve') {
-    if (existing.length === 0) return refuse(`no ${type.id} to ${sku}`);
-    const improved = existing.reduce(
-      (next, id) =>
-        affect(next, registry, asPlayer(id), placement.effects).world,
-      paid,
-    );
-    return { ok: true, world: improved };
-  }
-  const { within, offsets = [0], state = {}, effects = [], limit } = placement;
-  if (limit !== undefined) {
-    const { most, counting } = limit;
-    const count = existing.filter(
-      (id) => counting === undefined || test(world, asPlayer(id), counting),
-    ).length;
-    if (count + offsets.length > most) return refuse(`too many ${type.id}`);
-  }
+): Bought {
+  const { within, offsets = [0], state = {}, effects = [] } = placement;
   const centre = clearCentre(world, registry, x, type.body.w, offsets, within);
-  if (centre === null) return refuse(`nowhere clear to place ${sku}`);
+  if (centre === null) {
+    return { ok: false, reason: `nowhere clear to place ${sku}` };
+  }
   const placed = offsets.reduce((next, offset) => {
     const entity = createEntity(registry, {
       id: freeId(next, type.id),
@@ -171,8 +167,70 @@ export function buy(
       asPlayer(entity.id),
       effects,
     ).world;
-  }, paid);
+  }, world);
   return { ok: true, world: placed };
+}
+
+/**
+ * The player buys `sku` at `x`, paying its price from the wallet, or the
+ * reason they cannot. A refused purchase costs nothing.
+ */
+export function buy(
+  world: World,
+  registry: Registry,
+  sku: string,
+  x: number,
+): Bought {
+  const refuse = (reason: string): Refusal => ({ ok: false, reason });
+  const found = itemOf(registry, sku);
+  if (found === undefined) return refuse(`no shop item "${sku}"`);
+  const { type, item } = found;
+  const paid = spendCoins(world, item.price);
+  if (paid === null) return refuse(`cannot afford ${sku}`);
+  const { placement } = item;
+  if (placement.kind === 'improve') {
+    const existing = idsOf(world, type.id);
+    if (existing.length === 0) return refuse(`no ${type.id} to ${sku}`);
+    const improved = existing.reduce(
+      (next, id) =>
+        affect(next, registry, asPlayer(id), placement.effects).world,
+      paid,
+    );
+    return { ok: true, world: improved };
+  }
+  const { offsets = [0], limit } = placement;
+  if (
+    limit !== undefined &&
+    counted(world, type.id, placement) + offsets.length > limit.most
+  ) {
+    return refuse(`too many ${type.id}`);
+  }
+  return placeItem(paid, registry, type, sku, placement, x);
+}
+
+/**
+ * Places `sku` at `x` free of charge once none of its type is left that its
+ * limit counts, as the death memorial's new egg; otherwise the reason not.
+ */
+export function adopt(
+  world: World,
+  registry: Registry,
+  sku: string,
+  x: number,
+): Bought {
+  const found = itemOf(registry, sku);
+  if (found === undefined) {
+    return { ok: false, reason: `no shop item "${sku}"` };
+  }
+  const { type, item } = found;
+  const { placement } = item;
+  if (placement.kind === 'improve') {
+    return { ok: false, reason: `${sku} places nothing` };
+  }
+  if (counted(world, type.id, placement) > 0) {
+    return { ok: false, reason: `${type.id} still in the garden` };
+  }
+  return placeItem(world, registry, type, sku, placement, x);
 }
 
 /** Checks a type's shop items, phrased to follow `type "<id>" `. */
