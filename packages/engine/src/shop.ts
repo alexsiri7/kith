@@ -117,7 +117,10 @@ export function clearCentre(
   });
 }
 
-type Bought = Refusal | { readonly ok: true; readonly world: World };
+/** On success, `entity` is the first entity the item placed or improved. */
+type Bought =
+  | Refusal
+  | { readonly ok: true; readonly world: World; readonly entity: EntityId };
 
 type Placed = Extract<Placement, { kind: 'place' }>;
 
@@ -154,9 +157,12 @@ function placeItem(
   if (centre === null) {
     return { ok: false, reason: `nowhere clear to place ${sku}` };
   }
+  const ids: EntityId[] = [];
   const placed = offsets.reduce((next, offset) => {
+    const id = freeId(next, type.id);
+    ids.push(id);
     const entity = createEntity(registry, {
-      id: freeId(next, type.id),
+      id,
       type: type.id,
       x: centre + offset,
       state: { ...state },
@@ -168,7 +174,7 @@ function placeItem(
       effects,
     ).world;
   }, world);
-  return { ok: true, world: placed };
+  return { ok: true, world: placed, entity: ids[0]! };
 }
 
 /**
@@ -196,7 +202,7 @@ export function buy(
         affect(next, registry, asPlayer(id), placement.effects).world,
       paid,
     );
-    return { ok: true, world: improved };
+    return { ok: true, world: improved, entity: existing[0]! };
   }
   const { offsets = [0], limit } = placement;
   if (

@@ -138,7 +138,7 @@ describe('buying', () => {
     });
   });
 
-  it('is a command, which does nothing when refused', () => {
+  it('is a command, which tells what it bought and does nothing when refused', () => {
     const ctx = {
       registry,
       presence: { watching: false },
@@ -148,10 +148,31 @@ describe('buying', () => {
     const once = step(world, 0, [{ type: 'buy', sku: 'thing', x: 300 }], ctx);
     expect(xsOf(once.world)).toEqual([300]);
     expect(once.world.player.coins).toBe(90);
+    expect(once.events).toContainEqual({
+      type: 'bought',
+      actor: 'thing-1',
+      sku: 'thing',
+    });
     const poor = { ...world, player: { ...world.player, coins: 0 } };
     const refused = step(poor, 0, [{ type: 'buy', sku: 'thing', x: 300 }], ctx);
     expect(refused.world.entities).toEqual({});
     expect(refused.world.player.coins).toBe(0);
+    expect(refused.events.some((e) => e.type === 'bought')).toBe(false);
+  });
+
+  it('tells only the purchases the world allowed, when bought twice at once', () => {
+    const ctx = {
+      registry,
+      presence: { watching: false },
+      live: true,
+    } as const;
+    const pair = { type: 'buy', sku: 'pair', x: 300 } as const;
+    const one = garden({ type: 'thing', x: 100, id: 'a' });
+    const { world, events } = step(one, 0, [pair, pair], ctx);
+    expect(xsOf(world)).toEqual([100, 290, 310]);
+    expect(events.filter((e) => e.type === 'bought')).toEqual([
+      { type: 'bought', actor: 'thing-1', sku: 'pair' },
+    ]);
   });
 });
 

@@ -86,6 +86,12 @@ export type GameEvent =
       readonly target: EntityId;
     }
   | { readonly type: 'died'; readonly actor: EntityId; readonly cause: string }
+  /** The player bought `sku`; the actor is what it placed or improved. */
+  | {
+      readonly type: 'bought';
+      readonly actor: EntityId;
+      readonly sku: string;
+    }
   | {
       readonly type: 'tockBought';
       readonly actor: EntityId;

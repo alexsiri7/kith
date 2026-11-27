@@ -53,10 +53,10 @@ export const CATCH_UP_STEP_MS = 360_000;
  * selected Kith; `cortexIntent` and `setWants` bias a Kith's choices;
  * `rename` names a Kith or an egg; `kick` kicks any entity whose type declares
  * motion, at `power` px per game second, marking it as the player's kick;
- * `buy` buys from the shop at `x` and does nothing when refused; `adopt`
- * places a shop item free once none of its type is left, and likewise does
- * nothing when refused. `drag`
- * picks up a draggable entity that can be carried, or slides any other;
+ * `buy` buys from the shop at `x`, telling `bought`, and does nothing when
+ * refused; `adopt` places a shop item free once none of its type is left,
+ * and likewise does nothing when refused. `drag` picks up a draggable entity
+ * that can be carried, or slides any other;
  * `place` puts down what the player holds, marked per its body's `byHand`,
  * or drops a draggable structure clear of every zone. `spin` has no effect:
  * the player spins through `use`.
@@ -120,7 +120,10 @@ export function step(
       next = placeAt(next, ctx.registry, command.entity, command.x);
     } else if (command.type === 'buy') {
       const result = buy(next, ctx.registry, command.sku, command.x);
-      if (result.ok) next = result.world;
+      if (result.ok) {
+        next = result.world;
+        events.push({ type: 'bought', actor: result.entity, sku: command.sku });
+      }
     } else if (command.type === 'adopt') {
       const result = adopt(next, ctx.registry, command.sku, command.x);
       if (result.ok) next = result.world;
