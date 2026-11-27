@@ -102,6 +102,18 @@ export const LEVER_X = 1135;
 export const CACTUS_X = 2090;
 export const HILL_X = 2250;
 
+/** Where the prototype's new game set out its shelter, plants, critters and gadgets. */
+export const SHELTER_X = 95;
+export const CARROT_XS = [470, 515, 560] as const;
+export const CARROT_GROWTH = [1, 0.55, 0.2] as const;
+export const BUSH_X = 1520;
+export const BUSH_BERRIES = 2;
+export const HIVE_X = 1060;
+export const BUTTERFLY_XS = [700, 2150] as const;
+export const BOARD_X = 830;
+export const MUSIC_X = 970;
+export const FOOD_MACHINE_X = 1760;
+
 /** The prototype's mushroom spots, as offsets from the shade at the tree. */
 export const SHADY_SPOTS = [320, 450, 1950, 2160, 1420].map((x) => x - TREE_X);
 
