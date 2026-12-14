@@ -63,11 +63,37 @@ describe('loadConfig', () => {
     });
   });
 
-  for (const name of ['GOOGLE_AUTH_URL', 'GOOGLE_TOKEN_URL']) {
+  for (const [name, field] of [
+    ['GOOGLE_AUTH_URL', 'authorizationUrl'],
+    ['GOOGLE_TOKEN_URL', 'tokenUrl'],
+  ] as const) {
     it(`rejects a ${name} that is not a URL`, () => {
       expect(problemsFor({ ...validEnv, [name]: 'not a url' })).toContain(
         `${name} must be a URL`,
       );
+    });
+
+    it(`rejects a ${name} that is http:// off localhost`, () => {
+      for (const value of [
+        'http://accounts.example/x',
+        'http://localhost.evil.example/x',
+      ]) {
+        expect(problemsFor({ ...validEnv, [name]: value })).toContain(
+          `${name} must be an https:// URL, or http:// on localhost`,
+        );
+      }
+    });
+
+    it(`accepts a ${name} over https or on loopback`, () => {
+      for (const value of [
+        'https://accounts.example/x',
+        'http://127.0.0.1:3101/x',
+        'http://[::1]:3101/x',
+      ]) {
+        expect(loadConfig({ ...validEnv, [name]: value }).google[field]).toBe(
+          value,
+        );
+      }
     });
   }
 

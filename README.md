@@ -57,8 +57,8 @@ Production runs on Railway at <https://kith.interstellarai.net>, declared in `.r
 | `PREVIOUS_SESSION_SECRET` | no       | At least 32 characters; the `SESSION_SECRET` it replaced, still accepted while rotating (see [Operations](docs/operations.md#rotating-session_secret)). |
 | `GOOGLE_CLIENT_ID`        | yes      | The Google OAuth client's id.                                                                                                                           |
 | `GOOGLE_CLIENT_SECRET`    | yes      | The Google OAuth client's secret.                                                                                                                       |
-| `GOOGLE_AUTH_URL`         | no       | URL; replaces Google's authorization endpoint (end-to-end tests only).                                                                                  |
-| `GOOGLE_TOKEN_URL`        | no       | URL; replaces Google's token endpoint (end-to-end tests only).                                                                                          |
+| `GOOGLE_AUTH_URL`         | no       | `https://` URL, or `http://` on localhost; replaces Google's authorization endpoint (end-to-end tests only).                                            |
+| `GOOGLE_TOKEN_URL`        | no       | `https://` URL, or `http://` on localhost; replaces Google's token endpoint (end-to-end tests only).                                                    |
 
 `GET /healthz` answers as long as the process is up; `GET /readyz` answers 200 only while Postgres responds to `SELECT 1` and 503 otherwise (Railway's deploy healthcheck, see [Operations](docs/operations.md)). Logs are JSON lines; each request carries an `x-request-id` (taken from the incoming header or generated) that appears as `reqId` in its log lines and is echoed in the response.
 

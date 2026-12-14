@@ -25,6 +25,7 @@ export interface Config {
 }
 
 const minSessionSecretLength = 32;
+const loopbackHostnames = ['localhost', '127.0.0.1', '[::1]'];
 
 function parseUrl(value: string): URL | undefined {
   try {
@@ -34,7 +35,7 @@ function parseUrl(value: string): URL | undefined {
   }
 }
 
-function hasProtocol(url: URL | undefined, protocols: string[]): boolean {
+function hasProtocol(url: URL | undefined, protocols: string[]): url is URL {
   return url !== undefined && protocols.includes(url.protocol);
 }
 
@@ -143,12 +144,18 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     );
   }
 
-  // Only the end-to-end tests point the URLs at a fake Google.
+  // Only the end-to-end tests point the URLs at a fake Google, on localhost; anywhere else must be https.
   const optionalUrl = (name: string, fallback: string): string => {
     const value = env[name];
     if (value === undefined || value === '') return fallback;
-    if (!hasProtocol(parseUrl(value), ['http:', 'https:'])) {
+    const url = parseUrl(value);
+    if (!hasProtocol(url, ['http:', 'https:'])) {
       problems.push(`${name} must be a URL`);
+    } else if (
+      url.protocol === 'http:' &&
+      !loopbackHostnames.includes(url.hostname)
+    ) {
+      problems.push(`${name} must be an https:// URL, or http:// on localhost`);
     }
     return value;
   };
