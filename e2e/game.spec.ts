@@ -546,6 +546,21 @@ test("downloads the player's data and deletes their account", async ({
   ).toBe(false);
 });
 
+test("shows a Kith's name as text, not markup", async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Sign in with Google' }).click();
+  await page.locator('#pname').fill('Alex');
+  await page.locator('#cnamein').fill('<i>Pip</i>');
+  await page.getByRole('button', { name: 'Place the egg' }).click();
+  await expect(page.locator('#intro')).toBeHidden();
+
+  await page.getByRole('tab', { name: 'Shop' }).click();
+  await expect(page.locator('#panel .hint')).toContainText(
+    'new words <i>Pip</i> learns.',
+  );
+  await expect(page.locator('#panel i')).toHaveCount(0);
+});
+
 const isSave = (response: Response) =>
   response.url().endsWith('/api/world') &&
   response.request().method() === 'PUT' &&
