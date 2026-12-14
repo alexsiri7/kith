@@ -17,13 +17,20 @@ describe('server entrypoint', () => {
   const buildServer = vi.fn<(options: ServerOptions) => unknown>(() => ({
     listen,
     addHook: vi.fn(),
+    log: { error: vi.fn() },
   }));
+  const prune = vi.fn(() => Promise.resolve());
   const query = vi.fn();
   const poolConfigs: unknown[] = [];
   const startSentry = vi.fn();
 
   beforeEach(() => {
     vi.doMock('./index.js', () => ({ buildServer }));
+    vi.doMock('./accounts.js', () => ({
+      PgAccountStore: class {
+        prune = prune;
+      },
+    }));
     vi.doMock('./sentry.js', () => ({ startSentry }));
     vi.doMock('pg', () => ({
       default: {
@@ -44,11 +51,13 @@ describe('server entrypoint', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.doUnmock('./index.js');
+    vi.doUnmock('./accounts.js');
     vi.doUnmock('./sentry.js');
     vi.doUnmock('pg');
     vi.resetModules();
     listen.mockReset();
     buildServer.mockClear();
+    prune.mockClear();
     startSentry.mockClear();
     query.mockReset();
     poolConfigs.length = 0;
@@ -60,6 +69,15 @@ describe('server entrypoint', () => {
     await import('./main.js');
 
     expect(listen).toHaveBeenCalledWith({ port: 4321, host: '0.0.0.0' });
+  });
+
+  it('prunes accounts once it is listening', async () => {
+    await import('./main.js');
+
+    expect(prune).toHaveBeenCalledOnce();
+    expect(prune.mock.invocationCallOrder[0]).toBeGreaterThan(
+      listen.mock.invocationCallOrder[0]!,
+    );
   });
 
   it('falls back to port 3000 when PORT is unset', async () => {

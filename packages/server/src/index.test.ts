@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
+import type { AccountStore } from './accounts.js';
 import { sessionCookie } from './auth.js';
 import { clientMountPath } from './client-mount.js';
 import type { IdentityProvider } from './google.js';
@@ -19,6 +20,12 @@ import type { PrototypeWorldStore } from './prototype-worlds.js';
 const unusedGoogle: IdentityProvider = {
   authorizationUrl: () => 'https://google.test/auth',
   identify: () => Promise.reject(new Error('not signing in here')),
+};
+
+const noAccounts: AccountStore = {
+  export: () => Promise.reject(new Error('no accounts here')),
+  erase: () => Promise.reject(new Error('no accounts here')),
+  prune: () => Promise.reject(new Error('no accounts here')),
 };
 
 const noWorlds: PrototypeWorldStore = {
@@ -71,6 +78,7 @@ describe('server', () => {
         },
       },
       worlds: noWorlds,
+      accounts: noAccounts,
       mind: noMind,
       ...options,
     });

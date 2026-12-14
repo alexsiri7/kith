@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   expect,
@@ -511,6 +512,38 @@ test('opens offline with the world saved in the browser', async ({
   await page.reload();
   await expect(page.locator('#intro')).toBeHidden();
   await expect(page.locator('#roster')).toContainText('Pip');
+});
+
+test("downloads the player's data and deletes their account", async ({
+  page,
+  context,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Sign in with Google' }).click();
+  const saved = page.waitForResponse(isSave);
+  await startWorld(page);
+  await saved;
+
+  await page.getByRole('tab', { name: 'Time' }).click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download my data' }).click();
+  const file = await (await download).path();
+  const data = JSON.parse(readFileSync(file, 'utf8'));
+  expect(data.account.email).toBe('player@kith.example');
+  expect(data.world.state).not.toBeNull();
+
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'Delete my account' }).click();
+  await expect(page.locator('#welcome')).toBeVisible();
+  expect(
+    await page.evaluate(() => [
+      localStorage.getItem('kith.world.v1'),
+      localStorage.getItem('kith.sync.v1'),
+    ]),
+  ).toEqual([null, null]);
+  expect(
+    (await context.cookies()).some((cookie) => cookie.name === 'kith_session'),
+  ).toBe(false);
 });
 
 const isSave = (response: Response) =>

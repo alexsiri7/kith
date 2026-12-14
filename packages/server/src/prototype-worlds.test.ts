@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import type { FastifyInstance } from 'fastify';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { PgAccountStore } from './accounts.js';
 import { sessionCookie } from './auth.js';
 import { buildServer } from './index.js';
 import { migrateDatabase } from './migrations.js';
@@ -74,6 +75,7 @@ describe.skipIf(databaseUrl === undefined)('/api/world', () => {
         sessions,
       },
       worlds: new PgPrototypeWorldStore(pool),
+      accounts: new PgAccountStore(pool),
       mind: noMind,
     });
     await app.ready();
