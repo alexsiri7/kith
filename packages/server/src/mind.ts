@@ -1,6 +1,7 @@
 import type { FastifyReply } from 'fastify';
 import fp from 'fastify-plugin';
 import type pg from 'pg';
+import { signedInUser } from './auth.js';
 
 /** The game only ever asks for `quick`, which claude.ai's `sample` also offers. */
 export type ModelTier = 'quick';
@@ -329,9 +330,8 @@ function notGranted(reply: FastifyReply, status: number, error: string) {
  * answers `not_granted`. Calls are logged and recorded without their text.
  */
 export const mindApi = fp<MindOptions>(async (app, { mind, usage, limits }) => {
-  // auth answers 401 to /api/ requests without a session, so userId is set.
   app.get('/api/mind', async (request) => ({
-    available: await usage.mayThink(request.userId!, limits),
+    available: await usage.mayThink(signedInUser(request), limits),
   }));
 
   app.post('/api/mind', async (request, reply) => {
@@ -341,7 +341,7 @@ export const mindApi = fp<MindOptions>(async (app, { mind, usage, limits }) => {
       });
     }
     const { prompt } = request.body;
-    const ownerId = request.userId!;
+    const ownerId = signedInUser(request);
     const reservation = await usage.reserve(
       ownerId,
       limits,

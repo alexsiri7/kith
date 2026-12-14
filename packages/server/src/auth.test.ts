@@ -6,9 +6,11 @@ import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AccountStore } from './accounts.js';
 import {
+  publicRoute,
   sessionCookie,
   sessionLifetimeSeconds,
   sessionMaxAgeSeconds,
+  signedInUser,
 } from './auth.js';
 import { googleProvider, type GoogleIdentity } from './google.js';
 import { buildServer } from './index.js';
@@ -161,6 +163,11 @@ describe('Google sign-in', () => {
     });
     server.get('/api/probe', (request) => ({ userId: request.userId }));
     server.post('/api/probe', (request) => ({ userId: request.userId }));
+    server.get('/probe', (request) => ({ userId: request.userId }));
+    server.post('/probe', (request) => ({ userId: request.userId }));
+    server.get('/public-probe', publicRoute, (request) => ({
+      userId: signedInUser(request),
+    }));
     return server;
   }
 
@@ -538,43 +545,59 @@ describe('Google sign-in', () => {
     });
   });
 
-  for (const method of ['GET', 'POST'] as const) {
-    it(`answers ${method} /api/* with 401 when signed out`, async () => {
-      const res = await app.inject({
-        method,
-        url: '/api/probe',
-        headers: { origin: appOrigin },
+  // /probe sits outside /api/ to show that every route not marked public
+  // needs a session, wherever it lives.
+  for (const url of ['/api/probe', '/probe']) {
+    for (const method of ['GET', 'POST'] as const) {
+      it(`answers ${method} ${url} with 401 when signed out`, async () => {
+        const res = await app.inject({
+          method,
+          url,
+          headers: { origin: appOrigin },
+        });
+        expect(res.statusCode).toBe(401);
+        expect(res.json()).toEqual({ error: 'Sign in first' });
       });
-      expect(res.statusCode).toBe(401);
-      expect(res.json()).toEqual({ error: 'Sign in first' });
+    }
+
+    it(`accepts state-changing requests to ${url} from the app only`, async () => {
+      const session = await signIn();
+      const post = (headers: Record<string, string>) =>
+        app.inject({
+          method: 'POST',
+          url,
+          cookies: withSession(session),
+          headers,
+        });
+
+      expect((await post({ origin: appOrigin })).json()).toEqual({
+        userId: 'user-1',
+      });
+      expect((await post({ 'sec-fetch-site': 'same-origin' })).statusCode).toBe(
+        200,
+      );
+      for (const headers of [
+        { origin: 'https://evil.example' },
+        { 'sec-fetch-site': 'cross-site' },
+        {},
+      ]) {
+        const res = await post(headers);
+        expect(res.statusCode).toBe(403);
+        expect(res.json()).toEqual({ error: 'Cross-origin request refused' });
+      }
     });
   }
 
-  it('accepts state-changing /api/* requests from the app only', async () => {
-    const session = await signIn();
-    const post = (headers: Record<string, string>) =>
-      app.inject({
-        method: 'POST',
-        url: '/api/probe',
-        cookies: withSession(session),
-        headers,
-      });
+  it('refuses to read the player on a public route', async () => {
+    const signedOut = await app.inject({ method: 'GET', url: '/public-probe' });
+    expect(signedOut.statusCode).toBe(500);
 
-    expect((await post({ origin: appOrigin })).json()).toEqual({
-      userId: 'user-1',
+    const signedIn = await app.inject({
+      method: 'GET',
+      url: '/public-probe',
+      cookies: withSession(await signIn()),
     });
-    expect((await post({ 'sec-fetch-site': 'same-origin' })).statusCode).toBe(
-      200,
-    );
-    for (const headers of [
-      { origin: 'https://evil.example' },
-      { 'sec-fetch-site': 'cross-site' },
-      {},
-    ]) {
-      const res = await post(headers);
-      expect(res.statusCode).toBe(403);
-      expect(res.json()).toEqual({ error: 'Cross-origin request refused' });
-    }
+    expect(signedIn.statusCode).toBe(500);
   });
 
   it('signs out', async () => {

@@ -1,6 +1,6 @@
 import fp from 'fastify-plugin';
 import type pg from 'pg';
-import { clearSessionCookie } from './auth.js';
+import { clearSessionCookie, signedInUser } from './auth.js';
 import type { PrototypeState } from './prototype-worlds.js';
 
 /** Everything Kith keeps about a player, as they download it. */
@@ -183,9 +183,8 @@ export class PgAccountStore implements AccountStore {
  */
 export const accountApi = fp<{ accounts: AccountStore }>(
   async (app, { accounts }) => {
-    // auth answers 401 to /api/ requests without a session, so userId is set.
     app.get('/api/account', async (request, reply) => {
-      const data = await accounts.export(request.userId!);
+      const data = await accounts.export(signedInUser(request));
       return reply
         .header('content-disposition', 'attachment; filename="kith-data.json"')
         .header('cache-control', 'no-store')
@@ -193,7 +192,7 @@ export const accountApi = fp<{ accounts: AccountStore }>(
     });
 
     app.delete('/api/account', async (request, reply) => {
-      await accounts.erase(request.userId!);
+      await accounts.erase(signedInUser(request));
       return clearSessionCookie(reply).code(204).send();
     });
   },
