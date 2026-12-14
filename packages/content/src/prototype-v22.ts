@@ -58,6 +58,10 @@ const OPINION_TYPES = {
 
 const level = z.number().min(0).max(1);
 const opinion = z.number().min(-1).max(1);
+/** Ids, names and words: the game's longest is a 120-letter word from the chat. */
+const label = z.string().max(200);
+/** What the log, the memory book, dreams and beliefs say. */
+const prose = z.string().max(2000);
 
 /**
  * A v2.2 prototype save, checked for the fields the world model holds. What
@@ -65,34 +69,36 @@ const opinion = z.number().min(-1).max(1);
  * news or the chat, passes through unchecked. A Kith's mind and the garden
  * may be missing from an older save: the prototype's loader then left a
  * Kith's mind as it was and laid out its new garden, and so does the import.
+ * Strings, coins and the lists the game itself trims are bounded well above
+ * anything the game writes.
  */
 export const prototypeSave = z.object({
   v: z.literal(1),
   seed: z.int().min(0).max(0xffffffff),
   scale: z.number().positive().optional(),
   simTime: z.number(),
-  coins: z.number(),
+  coins: z.number().min(0).max(1_000_000_000),
   presenceMs: z.number(),
   presenceCoins: z.number(),
-  playerName: z.string(),
-  sel: z.string().nullable().optional(),
+  playerName: label,
+  sel: label.nullable().optional(),
   kith: z.array(
     z.object({
-      id: z.string(),
-      name: z.string(),
+      id: label,
+      name: label,
       stage: z.enum(KITH_STAGES),
       hatchAt: z.number(),
       born: z.number().nullable(),
       dies: z.number().nullable(),
       alive: z.boolean(),
-      parents: z.array(z.string()).optional(),
+      parents: z.array(label).optional(),
       gen: z.int().optional(),
       health: z.number(),
       x: z.number(),
       asleep: z.boolean().optional(),
       d: z.record(z.enum(NEEDS), level).optional(),
       genome: genomeSchema
-        .extend({ syll: z.array(z.string().min(1)).min(1) })
+        .extend({ syll: z.array(label.min(1)).min(1) })
         .optional(),
       objVal: z
         .partialRecord(
@@ -101,52 +107,51 @@ export const prototypeSave = z.object({
         )
         .optional(),
       riverFear: level.optional(),
-      lex: z
-        .record(z.string(), z.object({ m: z.string(), s: z.number() }))
-        .optional(),
+      lex: z.record(label, z.object({ m: label, s: z.number() })).optional(),
       beliefs: z
         .array(
           z.object({
-            about: z.string(),
+            about: label,
             feel: opinion,
-            text: z.string(),
+            text: prose,
             s: level,
           }),
         )
+        .max(20)
         .optional(),
       rel: bondSchema.optional(),
-      kin: z.record(z.string(), bondSchema).optional(),
+      kin: z.record(label, bondSchema).optional(),
       robotRel: bondSchema.optional(),
     }),
   ),
-  robot: z.object({ name: z.string(), x: z.number() }),
+  robot: z.object({ name: label, x: z.number() }),
   items: z.array(
     z.object({
-      id: z.string(),
-      type: z.string(),
+      id: label,
+      type: label,
       x: z.number(),
       born: z.number(),
       rotten: z.boolean().optional(),
       held: z.boolean().optional(),
     }),
   ),
-  log: z.array(
-    z.object({
-      t: z.number(),
-      type: z.string(),
-      text: z.string(),
-      who: z.string().nullable().optional(),
-    }),
-  ),
-  moments: z.array(
-    z.object({ t: z.number(), text: z.string(), id: z.string() }),
-  ),
-  dreams: z.array(
-    z.object({ t: z.number(), who: z.string(), text: z.string() }),
-  ),
+  log: z
+    .array(
+      z.object({
+        t: z.number(),
+        type: label,
+        text: prose,
+        who: label.nullable().optional(),
+      }),
+    )
+    .max(1000),
+  moments: z.array(z.object({ t: z.number(), text: prose, id: label })),
+  dreams: z
+    .array(z.object({ t: z.number(), who: label, text: prose }))
+    .max(100),
   pending: z.array(
     z.object({
-      id: z.string(),
+      id: label,
       since: z.number(),
       until: z.number(),
       wx: z.number(),

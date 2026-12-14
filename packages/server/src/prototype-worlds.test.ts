@@ -213,6 +213,10 @@ describe.skipIf(databaseUrl === undefined)('/api/world', () => {
       'with a state that only has Kith and a time',
       { state: { kith: [], simTime: 0 }, version: 0 },
     ],
+    [
+      'with coins beyond any the game gives',
+      { state: withCoins(1_000_000_001), version: 0 },
+    ],
     ['with a negative version', { state: savedWorld, version: -1 }],
     ['with a fractional version', { state: savedWorld, version: 1.5 }],
     ['with a version given as text', { state: savedWorld, version: '0' }],
