@@ -996,7 +996,7 @@ function teachHelp(c) {
   <li><strong>The word board</strong> in the meadow. Tap it: it lights up with a picture and a word for 12 seconds, and ${esc(c.name)} comes over to watch. The board keeps showing a word until it sticks, then moves on to a new one. Drag it closer to home if you like.</li>
   <li><strong>Just talk.</strong> Say your name often, and name feelings while ${esc(c.name)} has them ("hungry" when it's hungry).</li></ol>`;
 }
-function esc(s) { return String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch])); }
+function esc(s) { return String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
 function renderTalk() {
   const box = $('#chat'); if (!world) return;
   box.innerHTML = world.chat.slice(-5).map(m => `<p class="${m.who === 'you' ? 'me' : ''}"><strong>${m.who === 'you' ? esc(world.playerName) : esc(m.who)}</strong> ${esc(m.text)}</p>`).join('');
