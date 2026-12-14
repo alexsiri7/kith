@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import fastifyStatic from '@fastify/static';
 import Fastify, {
   type FastifyInstance,
+  type FastifyReply,
+  type FastifyRequest,
   type FastifyServerOptions,
 } from 'fastify';
 import { auth, type AuthOptions } from './auth.js';
@@ -32,8 +34,9 @@ export function readAppFiles(gameDir: string): string[] {
 }
 
 /**
- * Sent on every response. The policy leaves scripts and styles unrestricted:
- * the game's pages still run inline scripts.
+ * Sent on every response except Fastify's own 503 while it closes, which no
+ * hook reaches. The policy leaves scripts and styles unrestricted: the game's
+ * pages still run inline scripts.
  */
 const securityHeaders = {
   'strict-transport-security': 'max-age=31536000; includeSubDomains',
@@ -42,6 +45,13 @@ const securityHeaders = {
   'content-security-policy':
     "frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
 } as const;
+
+function stampHeaders(
+  request: FastifyRequest,
+  reply: FastifyReply,
+): FastifyReply {
+  return reply.header('x-request-id', request.id).headers(securityHeaders);
+}
 
 export interface ServerOptions {
   checkDatabase: () => Promise<unknown>;
@@ -65,9 +75,15 @@ export function buildServer(options: ServerOptions): FastifyInstance {
     // Honour an upstream id so logs correlate across proxies.
     requestIdHeader: 'x-request-id',
     genReqId: () => randomUUID(),
+    // Malformed URLs are answered before any hook runs.
+    frameworkErrors: (error, request, reply) => {
+      stampHeaders(request, reply)
+        .code(error.statusCode ?? 500)
+        .send(error);
+    },
   });
   app.addHook('onRequest', async (request, reply) => {
-    reply.header('x-request-id', request.id).headers(securityHeaders);
+    stampHeaders(request, reply);
   });
   app.register(auth, options.auth);
   app.register(worldApi, { worlds: options.worlds });

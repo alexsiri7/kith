@@ -114,7 +114,8 @@ describe('server', () => {
         'app-files.json': '[]',
       }),
     });
-    for (const url of ['/', '/healthz', '/nowhere']) {
+    // `/api/world` is refused by auth's hook; `/%zz` by Fastify's URL parser.
+    for (const url of ['/', '/healthz', '/nowhere', '/api/world', '/%zz']) {
       const res = await server.inject({ method: 'GET', url });
       expect(res.headers, url).toMatchObject({
         'strict-transport-security': 'max-age=31536000; includeSubDomains',
