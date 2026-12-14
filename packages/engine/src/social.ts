@@ -35,9 +35,14 @@ import {
   type Bond,
   type Social,
 } from './relationship.js';
-import { nextFloat } from './rng.js';
 import type { Presence, StepResult } from './step.js';
-import { addCoins, addMoment, type EntityId, type World } from './world.js';
+import {
+  addCoins,
+  addMoment,
+  rollBehaviour,
+  type EntityId,
+  type World,
+} from './world.js';
 
 const HOUR_MS = 3_600_000;
 
@@ -297,14 +302,6 @@ function withState(
   };
 }
 
-function roll(world: World): [number, World] {
-  const draw = nextFloat(world.rng.behaviour);
-  return [
-    draw.value,
-    { ...world, rng: { ...world.rng, behaviour: draw.state } },
-  ];
-}
-
 const NO_BOND: Bond = { familiarity: 0, affection: 0, trust: 0 };
 
 /** What `member` feels for `other`, as it starts when they have not met. */
@@ -538,7 +535,7 @@ function warned(
   let heeded = opinion < abandon.below;
   if (!heeded) {
     let r: number;
-    [r, world] = roll(world);
+    [r, world] = rollBehaviour(world);
     heeded = r < trust * abandon.trust;
   }
   const listener = memberOf(world, registry, them.id)!;
@@ -620,7 +617,7 @@ function family(
     }
     if (living(world, registry) >= f.fewerThan) return world;
     let r: number;
-    [r, world] = roll(world);
+    [r, world] = rollBehaviour(world);
     if (r > dtMs / f.meanMs) continue;
     return layEgg(world, registry, me, them, events);
   }
@@ -637,13 +634,13 @@ function crossGenome(
   const genome = { ...a };
   let r: number;
   for (const trait of TRAITS) {
-    [r, world] = roll(world);
+    [r, world] = rollBehaviour(world);
     let value = (r < 0.5 ? a : b)[trait];
     const range = traits[trait];
     if (range !== undefined) {
-      [r, world] = roll(world);
+      [r, world] = rollBehaviour(world);
       if (r < mutate) {
-        [r, world] = roll(world);
+        [r, world] = rollBehaviour(world);
         const [lo, hi] = range.range;
         value = clamp(value + (r - 0.5) * range.amount, lo, hi);
       }
@@ -660,7 +657,7 @@ function crossSyllables(
   b: readonly string[],
 ): [string[], World] {
   let r: number;
-  [r, world] = roll(world);
+  [r, world] = rollBehaviour(world);
   const third = (r < 0.5 ? a : b)[2];
   const syllables = [a[0], b[1], third].filter((s) => s !== undefined);
   return [syllables.length > 0 ? syllables : [...a], world];

@@ -27,7 +27,12 @@ import { nextFloat } from './rng.js';
 import type { Presence, StepResult } from './step.js';
 import type { Target } from './target.js';
 import { weatherAt } from './weather.js';
-import { withEntity, type EntityId, type World } from './world.js';
+import {
+  rollBehaviour,
+  withEntity,
+  type EntityId,
+  type World,
+} from './world.js';
 import { crossings, enters, sideOf, zonesOf, type Zone } from './zone.js';
 
 const HOUR_MS = 3_600_000;
@@ -102,14 +107,6 @@ function withMind(
   const state = { ...entity.state, ...change };
   const moved = x === undefined ? entity : { ...entity, x };
   return withEntity(world, { ...moved, state });
-}
-
-function roll(world: World): [number, World] {
-  const draw = nextFloat(world.rng.behaviour);
-  return [
-    draw.value,
-    { ...world, rng: { ...world.rng, behaviour: draw.state } },
-  ];
 }
 
 function between(r: number, [min, max]: readonly [number, number]): number {
@@ -570,19 +567,19 @@ function choose(world: World, self: Self, presence: Presence): World {
   if (best.target === null) {
     let r: number;
     if (best.verb === 'wander') {
-      [r, world] = roll(world);
+      [r, world] = rollBehaviour(world);
       const [min, max] = def.movement.bounds;
       act = {
         ...act,
         tx: clamp(me.x + (r - 0.5) * activities.wander.range, min, max),
       };
-      [r, world] = roll(world);
+      [r, world] = rollBehaviour(world);
       act = { ...act, until: now + between(r, activities.wander.ms) };
     } else if (best.verb === 'sleep') {
       asleep = true;
       act = { ...act, until: now };
     } else {
-      [r, world] = roll(world);
+      [r, world] = rollBehaviour(world);
       act = { ...act, until: now + between(r, activities.idle.ms) };
     }
   } else if (best.target.kind === 'player') {
@@ -715,7 +712,7 @@ function useTarget(
     if (!check.ok) return stop(world, self, act);
     const duration = check.affordance.duration ?? [0, 0];
     let r = 0;
-    if (duration[1] > duration[0]) [r, world] = roll(world);
+    if (duration[1] > duration[0]) [r, world] = rollBehaviour(world);
     engagedUntil = now + between(r, duration);
     act = { ...act, engagedUntil };
     world = withMind(world, self, { act });

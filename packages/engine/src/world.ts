@@ -1,6 +1,6 @@
 import { GARDEN_TIME_SCALE, type SimClock } from './clock.js';
 import type { Entity } from './entity.js';
-import { seedStreams, type RngStreams } from './rng.js';
+import { nextFloat, seedStreams, type RngStreams } from './rng.js';
 
 export type EntityId = string;
 
@@ -77,6 +77,14 @@ export function addCoins(world: World, coins: number): World {
 /** The world with `coins` taken from the player's wallet, or null when it holds fewer. */
 export function spendCoins(world: World, coins: number): World | null {
   return coins <= world.player.coins ? addCoins(world, -coins) : null;
+}
+
+export function rollBehaviour(world: World): [number, World] {
+  const draw = nextFloat(world.rng.behaviour);
+  return [
+    draw.value,
+    { ...world, rng: { ...world.rng, behaviour: draw.state } },
+  ];
 }
 
 export function createWorld(seed: number): World {
