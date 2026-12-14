@@ -24,21 +24,21 @@ The first `apply` creates the project, the service and the custom domain.
 ## Variables
 
 | Variable                  | Where the value lives                                                         |
-| ------------------------- | ------------------------------------------------------------------------------ |
-| `PORT`                    | `railway.ts` (`3000`, the port the custom domain routes to).                 |
-| `APP_ORIGIN`              | `railway.ts` (`https://kith.interstellarai.net`).                            |
-| `DATABASE_URL`            | Doppler `kith`/`prd`. See [Database](#database).                             |
+| ------------------------- | ----------------------------------------------------------------------------- |
+| `PORT`                    | `railway.ts` (`3000`, the port the custom domain routes to).                  |
+| `APP_ORIGIN`              | `railway.ts` (`https://kith.interstellarai.net`).                             |
+| `DATABASE_URL`            | Doppler `kith`/`prd`. See [Database](#database).                              |
 | `DATABASE_TLS`            | Unset (TLS verified against Supabase). Never set it on Railway or in Doppler. |
-| `LLM_API_KEY`             | Doppler `kith`/`prd`. The Requesty key.                                      |
-| `LLM_MODEL`               | Unset (defaults to Claude Haiku 4.5); set in `railway.ts`.                   |
-| `MIND_DAILY_CALLS`        | Unset (defaults to 300). Set in `railway.ts` to change it.                   |
-| `MIND_MONTHLY_SPEND_USD`  | Unset (defaults to 20). Set in `railway.ts` to change it.                    |
-| `SESSION_SECRET`          | Doppler `kith`/`prd`. Generate with `openssl rand -hex 32`.                  |
-| `PREVIOUS_SESSION_SECRET` | Doppler `kith`/`prd`. Empty except while rotating `SESSION_SECRET`.          |
-| `SENTRY_DSN`              | Doppler `kith`/`prd`: Sentry project `kith`; may be empty.                   |
-| `GOOGLE_CLIENT_ID`        | Doppler `kith`/`prd`. See [Google sign-in](#google-sign-in).                 |
-| `GOOGLE_CLIENT_SECRET`    | Doppler `kith`/`prd`. See [Google sign-in](#google-sign-in).                 |
-| `DOPPLER_*`               | Written by the Doppler sync itself.                                          |
+| `LLM_API_KEY`             | Doppler `kith`/`prd`. The Requesty key.                                       |
+| `LLM_MODEL`               | Unset (defaults to Claude Haiku 4.5); set in `railway.ts`.                    |
+| `MIND_DAILY_CALLS`        | Unset (defaults to 300). Set in `railway.ts` to change it.                    |
+| `MIND_MONTHLY_SPEND_USD`  | Unset (defaults to 20). Set in `railway.ts` to change it.                     |
+| `SESSION_SECRET`          | Doppler `kith`/`prd`. Generate with `openssl rand -hex 32`.                   |
+| `PREVIOUS_SESSION_SECRET` | Doppler `kith`/`prd`. Empty except while rotating `SESSION_SECRET`.           |
+| `SENTRY_DSN`              | Doppler `kith`/`prd`: Sentry project `kith`; may be empty.                    |
+| `GOOGLE_CLIENT_ID`        | Doppler `kith`/`prd`. See [Google sign-in](#google-sign-in).                  |
+| `GOOGLE_CLIENT_SECRET`    | Doppler `kith`/`prd`. See [Google sign-in](#google-sign-in).                  |
+| `DOPPLER_*`               | Written by the Doppler sync itself.                                           |
 
 Secret values live in Doppler, project `kith`, config `prd`, which syncs them into the `kith` service's variables. Change them in Doppler, not in the Railway dashboard: the sync overwrites the service's copy. Secrets are declared with `preserve()` in `railway.ts`, so `apply` keeps whatever value Railway holds and their values never enter the repository. When you add a variable to Doppler, add its `preserve()` line to `railway.ts` too, or `apply` plans to delete it. The server refuses to start, listing every problem, while any required variable is missing or invalid (see the README's [Server](../README.md#server) section).
 
