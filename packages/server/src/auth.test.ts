@@ -635,6 +635,17 @@ describe('Google sign-in', () => {
     expect(copy.statusCode).toBe(401);
   });
 
+  it('lets a visitor with no session sign out', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/auth/sign-out',
+      headers: { origin: appOrigin },
+    });
+
+    expect(res.statusCode).toBe(303);
+    expect(res.headers.location).toBe('/');
+  });
+
   it('keeps other sessions of the player signed in after signing out', async () => {
     const elsewhere = await signIn();
     const session = await signIn();
