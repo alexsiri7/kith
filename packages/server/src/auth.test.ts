@@ -4,11 +4,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { sessionCookie, sessionMaxAgeSeconds } from './auth.js';
+import {
+  sessionCookie,
+  sessionLifetimeSeconds,
+  sessionMaxAgeSeconds,
+} from './auth.js';
 import { googleProvider, type GoogleIdentity } from './google.js';
 import { buildServer } from './index.js';
 import { defaultModel, type MindOptions } from './mind.js';
 import type { PrototypeWorldStore } from './prototype-worlds.js';
+import type { Session, SessionStore } from './sessions.js';
 import type { UserStore } from './users.js';
 
 const appOrigin = 'https://kith.example';
@@ -98,6 +103,25 @@ class MemoryUserStore implements UserStore {
   }
 }
 
+class MemorySessionStore implements SessionStore {
+  readonly sessions = new Map<string, Session>();
+  private started = 0;
+
+  async start(userId: string, expiresAt: number): Promise<string> {
+    const id = `session-${++this.started}`;
+    this.sessions.set(id, { userId, expiresAt });
+    return id;
+  }
+
+  async find(id: string): Promise<Session | null> {
+    return this.sessions.get(id) ?? null;
+  }
+
+  async end(id: string): Promise<void> {
+    this.sessions.delete(id);
+  }
+}
+
 function cookieFrom(res: LightMyRequestResponse, name: string) {
   return res.cookies.find((cookie) => cookie.name === name);
 }
@@ -126,6 +150,7 @@ describe('Google sign-in', () => {
         sessionSecret: 's'.repeat(32),
         google: google.provider,
         users,
+        sessions: new MemorySessionStore(),
       },
       worlds: noWorlds,
       mind: noMind,
@@ -351,9 +376,55 @@ describe('Google sign-in', () => {
     expect(cookieFrom(expired, sessionCookie)).toBeUndefined();
   });
 
+  it('stops renewing a session a year after sign-in', async () => {
+    const signedInAt = Date.now();
+    const lifetimeEndsAt = signedInAt + sessionLifetimeSeconds * 1000;
+    let session = await signIn();
+    while (Date.now() + 60 * day < lifetimeEndsAt) {
+      vi.setSystemTime(Date.now() + 60 * day);
+      const used = await app.inject({
+        method: 'GET',
+        url: '/api/probe',
+        cookies: withSession(session),
+      });
+      expect(used.statusCode).toBe(200);
+      session = cookieFrom(used, sessionCookie)!.value;
+    }
+
+    vi.setSystemTime(lifetimeEndsAt - 1000);
+    const lastUse = await app.inject({
+      method: 'GET',
+      url: '/api/probe',
+      cookies: withSession(session),
+    });
+    expect(lastUse.statusCode).toBe(200);
+    const renewed = cookieFrom(lastUse, sessionCookie)!;
+    expect(renewed.maxAge).toBe(1);
+
+    vi.setSystemTime(lifetimeEndsAt);
+    const expired = await app.inject({
+      method: 'GET',
+      url: '/api/probe',
+      cookies: withSession(renewed.value),
+    });
+    expect(expired.statusCode).toBe(401);
+    expect(cookieFrom(expired, sessionCookie)).toBeUndefined();
+  });
+
+  it('refuses a session cookie issued before sessions were stored', async () => {
+    await signIn();
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/probe',
+      cookies: withSession(app.signCookie(`user-1:${Date.now() + day}`)),
+    });
+    expect(res.statusCode).toBe(401);
+  });
+
   it('ignores a session cookie that was not signed with SESSION_SECRET', async () => {
     const session = await signIn();
-    const forged = session.replace('user-1', 'user-2');
+    await signIn();
+    const forged = session.replace('session-1', 'session-2');
     const res = await app.inject({
       method: 'GET',
       url: '/api/probe',
@@ -421,6 +492,32 @@ describe('Google sign-in', () => {
     expect(res.cookies.filter((c) => c.name === sessionCookie)).toEqual([
       expect.objectContaining({ value: '', maxAge: 0, path: '/' }),
     ]);
+
+    // A copy of the cookie kept from before signing out no longer works.
+    const copy = await app.inject({
+      method: 'GET',
+      url: '/api/probe',
+      cookies: withSession(session),
+    });
+    expect(copy.statusCode).toBe(401);
+  });
+
+  it('keeps other sessions of the player signed in after signing out', async () => {
+    const elsewhere = await signIn();
+    const session = await signIn();
+    await app.inject({
+      method: 'POST',
+      url: '/auth/sign-out',
+      cookies: withSession(session),
+      headers: { origin: appOrigin },
+    });
+
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/probe',
+      cookies: withSession(elsewhere),
+    });
+    expect(res.json()).toEqual({ userId: 'user-1' });
   });
 
   it('refuses a sign-out posted from another site', async () => {

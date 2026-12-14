@@ -132,6 +132,12 @@ describe('/api/mind', () => {
           identify: () => Promise.reject(new Error('not signing in here')),
         },
         users: { signIn: () => Promise.reject(new Error('no users here')) },
+        // Each session id names its player.
+        sessions: {
+          start: () => Promise.reject(new Error('not signing in here')),
+          find: async (id) => ({ userId: id, expiresAt: Infinity }),
+          end: async () => undefined,
+        },
       },
       worlds: noWorlds,
       mind: {

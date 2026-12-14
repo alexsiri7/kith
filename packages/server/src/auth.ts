@@ -4,6 +4,7 @@ import * as Sentry from '@sentry/node';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
 import type { GoogleIdentity, IdentityProvider } from './google.js';
+import type { Session, SessionStore } from './sessions.js';
 import type { UserStore } from './users.js';
 
 declare module 'fastify' {
@@ -18,10 +19,13 @@ export interface AuthOptions {
   sessionSecret: string;
   google: IdentityProvider;
   users: UserStore;
+  sessions: SessionStore;
 }
 
 export const sessionCookie = 'kith_session';
 export const sessionMaxAgeSeconds = 90 * 24 * 60 * 60;
+/** How long a session lasts from sign-in; using it never extends this. */
+export const sessionLifetimeSeconds = 365 * 24 * 60 * 60;
 const oauthCookie = 'kith_oauth';
 const oauthCookiePath = '/auth/google';
 const oauthMaxAgeSeconds = 10 * 60;
@@ -35,12 +39,20 @@ const cookieOptions = {
   signed: true,
 } as const;
 
-function issueSession(reply: FastifyReply, userId: string): void {
-  const expiresAt = Date.now() + sessionMaxAgeSeconds * 1000;
-  reply.setCookie(sessionCookie, `${userId}:${expiresAt}`, {
+function issueSession(
+  reply: FastifyReply,
+  sessionId: string,
+  lifetimeEndsAt: number,
+): void {
+  const now = Date.now();
+  const idleExpiresAt = Math.min(
+    now + sessionMaxAgeSeconds * 1000,
+    lifetimeEndsAt,
+  );
+  reply.setCookie(sessionCookie, `${sessionId}:${idleExpiresAt}`, {
     ...cookieOptions,
     path: '/',
-    maxAge: sessionMaxAgeSeconds,
+    maxAge: Math.ceil((idleExpiresAt - now) / 1000),
   });
 }
 
@@ -51,13 +63,18 @@ function unsigned(request: FastifyRequest, name: string): string | null {
   return valid ? value : null;
 }
 
-// The expiry is inside the signed value because a client can keep sending a
-// cookie past its Max-Age.
-function sessionUser(request: FastifyRequest): string | null {
-  const [userId, expiresAt] =
+// The idle expiry is inside the signed value because a client can keep
+// sending a cookie past its Max-Age.
+async function currentSession(
+  request: FastifyRequest,
+  sessions: SessionStore,
+): Promise<(Session & { id: string }) | null> {
+  const [id, idleExpiresAt] =
     unsigned(request, sessionCookie)?.split(':') ?? [];
-  if (userId === undefined || !(Number(expiresAt) > Date.now())) return null;
-  return userId;
+  if (id === undefined || !(Number(idleExpiresAt) > Date.now())) return null;
+  const session = await sessions.find(id);
+  if (session === null || !(session.expiresAt > Date.now())) return null;
+  return { id, ...session };
 }
 
 // SameSite=Lax already keeps the session cookie off cross-site POSTs; this
@@ -74,7 +91,8 @@ function pkceChallenge(verifier: string): string {
 
 /**
  * Google sign-in and the session cookie it issues. Every request learns its
- * `userId`, and a valid session is renewed for another 90 days on each use.
+ * `userId`, and a valid session is renewed for another 90 days on each use,
+ * never past a year from sign-in. Signing out ends the session on the server.
  * Routes under `/api/` answer 401 without a session, and 403 to a
  * state-changing request from another origin.
  */
@@ -84,8 +102,9 @@ export const auth = fp<AuthOptions>(async (app, options) => {
   app.decorateRequest('userId', null);
 
   app.addHook('onRequest', async (request, reply) => {
-    request.userId = sessionUser(request);
-    if (request.userId !== null) issueSession(reply, request.userId);
+    const session = await currentSession(request, options.sessions);
+    request.userId = session?.userId ?? null;
+    if (session !== null) issueSession(reply, session.id, session.expiresAt);
 
     if (request.routeOptions.url?.startsWith('/api/')) {
       if (request.userId === null) {
@@ -153,16 +172,18 @@ export const auth = fp<AuthOptions>(async (app, options) => {
         request.log.warn({ err }, 'Google sign-in failed');
         return reply.redirect('/', 303);
       }
-      let userId: string;
+      const lifetimeEndsAt = Date.now() + sessionLifetimeSeconds * 1000;
+      let sessionId: string;
       try {
-        userId = await options.users.signIn(identity);
+        const userId = await options.users.signIn(identity);
+        sessionId = await options.sessions.start(userId, lifetimeEndsAt);
       } catch (err) {
-        request.log.error({ err }, 'Failed to save the signed-in user');
+        request.log.error({ err }, 'Failed to sign the user in');
         // Answered by hand, so Fastify's Sentry integration never sees it.
         Sentry.captureException(err);
         return reply.code(500).send({ error: 'Internal Server Error' });
       }
-      issueSession(reply, userId);
+      issueSession(reply, sessionId, lifetimeEndsAt);
       return reply.redirect('/', 303);
     },
   );
@@ -178,6 +199,8 @@ export const auth = fp<AuthOptions>(async (app, options) => {
       if (!isSameOrigin(request, options.appOrigin)) {
         return reply.code(403).send({ error: 'Cross-origin request refused' });
       }
+      const [sessionId] = unsigned(request, sessionCookie)?.split(':') ?? [];
+      if (sessionId !== undefined) await options.sessions.end(sessionId);
       reply.clearCookie(sessionCookie, { path: '/' });
       return reply.redirect('/', 303);
     });

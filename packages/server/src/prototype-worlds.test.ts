@@ -11,6 +11,7 @@ import {
   PgPrototypeWorldStore,
   type PrototypeState,
 } from './prototype-worlds.js';
+import { PgSessionStore } from './sessions.js';
 import { PgUserStore } from './users.js';
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
@@ -47,6 +48,7 @@ describe.skipIf(databaseUrl === undefined)('/api/world', () => {
   let pool: pg.Pool;
   let app: FastifyInstance;
   let users: PgUserStore;
+  let sessions: PgSessionStore;
 
   beforeAll(async () => {
     admin = new pg.Pool({ connectionString: databaseUrl });
@@ -57,6 +59,7 @@ describe.skipIf(databaseUrl === undefined)('/api/world', () => {
     });
     await migrateDatabase(pool);
     users = new PgUserStore(pool);
+    sessions = new PgSessionStore(pool);
     app = buildServer({
       checkDatabase: async () => undefined,
       logger: false,
@@ -68,6 +71,7 @@ describe.skipIf(databaseUrl === undefined)('/api/world', () => {
           identify: () => Promise.reject(new Error('not signing in here')),
         },
         users,
+        sessions,
       },
       worlds: new PgPrototypeWorldStore(pool),
       mind: noMind,
@@ -89,8 +93,9 @@ describe.skipIf(databaseUrl === undefined)('/api/world', () => {
       email: 'player@kith.example',
       displayName: 'Player',
     });
+    const sessionId = await sessions.start(userId, Date.now() + day);
     const cookies = {
-      [sessionCookie]: app.signCookie(`${userId}:${Date.now() + day}`),
+      [sessionCookie]: app.signCookie(`${sessionId}:${Date.now() + day}`),
     };
     return {
       get: () => app.inject({ method: 'GET', url: '/api/world', cookies }),
