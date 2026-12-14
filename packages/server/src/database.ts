@@ -22,15 +22,22 @@ export function poolConfig(
   databaseUrl: string,
   env: Record<string, string | undefined>,
 ): pg.PoolConfig {
-  return {
+  const config = {
     connectionString: databaseUrl,
     connectionTimeoutMillis: 5_000,
-    // On Railway the database is Supabase, across the internet: verify it
-    // against Supabase's own root CA. Locally and in CI Postgres has no TLS.
-    ...(env.RAILWAY_ENVIRONMENT
-      ? { ssl: { ca: readFileSync(supabaseRootCa, 'utf8') } }
-      : {}),
   };
+  // Supabase is across the internet: always verify it against Supabase's own
+  // root CA. Only DATABASE_TLS=off, for a local or CI Postgres that has no
+  // TLS, connects in plaintext; any other value is refused, so a typo can
+  // never downgrade the connection.
+  const tls = env.DATABASE_TLS;
+  if (tls === 'off') return config;
+  if (tls !== undefined && tls !== '') {
+    throw new Error(
+      `DATABASE_TLS must be "off" or unset, got ${JSON.stringify(tls)}`,
+    );
+  }
+  return { ...config, ssl: { ca: readFileSync(supabaseRootCa, 'utf8') } };
 }
 
 /**

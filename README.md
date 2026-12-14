@@ -33,7 +33,7 @@ pnpm e2e         # Playwright, against the built server (after pnpm build; needs
 pnpm format      # apply Prettier
 ```
 
-The Postgres integration tests (the `packages/server/src/*.test.ts` files that read `TEST_DATABASE_URL`) run only when `TEST_DATABASE_URL` points at a database they may create and drop schemas and roles in (as a superuser), e.g. `TEST_DATABASE_URL=postgres://kith:kith@localhost:5432/kith pnpm test`; each run works in a fresh schema of its own. Without it they are skipped locally and fail in CI. `pnpm e2e` signs in, so it migrates and writes users and worlds to the database at `DATABASE_URL` (default `postgres://kith_app:kith_app@127.0.0.1:5432/kith`), which must connect as Kith's own role, set up with the SQL in [Operations](docs/operations.md#creating-the-schema-and-role) (with `kith_app` as its password for the default); it signs in through a fake Google (`e2e/fake-google.ts`) that Playwright starts beside the server, as a new account each time.
+The Postgres integration tests (the `packages/server/src/*.test.ts` files that read `TEST_DATABASE_URL`) run only when `TEST_DATABASE_URL` points at a database they may create and drop schemas and roles in (as a superuser), e.g. `TEST_DATABASE_URL=postgres://kith:kith@localhost:5432/kith pnpm test`; each run works in a fresh schema of its own. Without it they are skipped locally and fail in CI. `pnpm e2e` signs in, so it migrates and writes users and worlds to the database at `DATABASE_URL` (default `postgres://kith_app:kith_app@127.0.0.1:5432/kith`, for which Playwright also sets `DATABASE_TLS=off`; any other local URL without TLS needs `DATABASE_TLS=off` too), which must connect as Kith's own role, set up with the SQL in [Operations](docs/operations.md#creating-the-schema-and-role) (with `kith_app` as its password for the default); it signs in through a fake Google (`e2e/fake-google.ts`) that Playwright starts beside the server, as a new account each time.
 
 CI (`.github/workflows/ci.yml`) runs install, typecheck, lint, test (against a Postgres service container) and build on every pull request and on `main`, sets up Kith's schema and role in that Postgres as production has them, migrates the empty schema with the built server, runs the Playwright tests (`e2e/`) against the built server, and builds the Docker image and checks that it serves `/healthz`, the welcome page and the client, then scans that image with Trivy for known HIGH/CRITICAL vulnerabilities that have a fix, listing them in the run summary without failing CI. Dependabot (`.github/dependabot.yml`) opens weekly update pull requests for the npm dependencies, the `Dockerfile` base image and the CI actions.
 
@@ -43,22 +43,23 @@ Production runs on Railway at <https://kith.interstellarai.net>, declared in `.r
 
 `packages/server` validates its environment at startup and refuses to start, listing every problem, if any of it is invalid:
 
-| Variable                  | Required | Rule                                                                                                                                                    |
-| ------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PORT`                    | no       | Integer 1–65535; defaults to 3000.                                                                                                                      |
-| `DATABASE_URL`            | yes      | `postgres://` or `postgresql://` URL, as Kith's own role (see [Operations](docs/operations.md#database)).                                               |
-| `LLM_API_KEY`             | yes      | Non-empty; the Requesty key.                                                                                                                            |
-| `LLM_MODEL`               | no       | Requesty model as `provider/model`, one with a list price in `mind-pricing.ts`; defaults to `anthropic/claude-haiku-4-5-20251001`.                      |
-| `MIND_DAILY_CALLS`        | no       | Whole number; Claude calls each player's Kith may make a day (UTC); defaults to 300. 0 turns the mind off.                                              |
-| `MIND_MONTHLY_SPEND_USD`  | no       | Amount in US dollars all players' Claude calls may cost a month (UTC); defaults to 20.                                                                  |
-| `SENTRY_DSN`              | no       | URL; the server and the migration report errors there, without request bodies or cookies.                                                               |
-| `APP_ORIGIN`              | yes      | Public origin, e.g. `https://kith.example` (no path).                                                                                                   |
-| `SESSION_SECRET`          | yes      | At least 32 characters.                                                                                                                                 |
-| `PREVIOUS_SESSION_SECRET` | no       | At least 32 characters; the `SESSION_SECRET` it replaced, still accepted while rotating (see [Operations](docs/operations.md#rotating-session_secret)). |
-| `GOOGLE_CLIENT_ID`        | yes      | The Google OAuth client's id.                                                                                                                           |
-| `GOOGLE_CLIENT_SECRET`    | yes      | The Google OAuth client's secret.                                                                                                                       |
-| `GOOGLE_AUTH_URL`         | no       | `https://` URL, or `http://` on localhost; replaces Google's authorization endpoint (end-to-end tests only).                                            |
-| `GOOGLE_TOKEN_URL`        | no       | `https://` URL, or `http://` on localhost; replaces Google's token endpoint (end-to-end tests only).                                                    |
+| Variable                  | Required | Rule                                                                                                                                                                  |
+| ------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`                    | no       | Integer 1–65535; defaults to 3000.                                                                                                                                    |
+| `DATABASE_URL`            | yes      | `postgres://` or `postgresql://` URL, as Kith's own role (see [Operations](docs/operations.md#database)).                                                             |
+| `DATABASE_TLS`            | no       | `off` connects to `DATABASE_URL` without TLS, for a local or CI Postgres; unset, the server uses TLS verified against Supabase's root CA. Any other value is refused. |
+| `LLM_API_KEY`             | yes      | Non-empty; the Requesty key.                                                                                                                                          |
+| `LLM_MODEL`               | no       | Requesty model as `provider/model`, one with a list price in `mind-pricing.ts`; defaults to `anthropic/claude-haiku-4-5-20251001`.                                    |
+| `MIND_DAILY_CALLS`        | no       | Whole number; Claude calls each player's Kith may make a day (UTC); defaults to 300. 0 turns the mind off.                                                            |
+| `MIND_MONTHLY_SPEND_USD`  | no       | Amount in US dollars all players' Claude calls may cost a month (UTC); defaults to 20.                                                                                |
+| `SENTRY_DSN`              | no       | URL; the server and the migration report errors there, without request bodies or cookies.                                                                             |
+| `APP_ORIGIN`              | yes      | Public origin, e.g. `https://kith.example` (no path).                                                                                                                 |
+| `SESSION_SECRET`          | yes      | At least 32 characters.                                                                                                                                               |
+| `PREVIOUS_SESSION_SECRET` | no       | At least 32 characters; the `SESSION_SECRET` it replaced, still accepted while rotating (see [Operations](docs/operations.md#rotating-session_secret)).               |
+| `GOOGLE_CLIENT_ID`        | yes      | The Google OAuth client's id.                                                                                                                                         |
+| `GOOGLE_CLIENT_SECRET`    | yes      | The Google OAuth client's secret.                                                                                                                                     |
+| `GOOGLE_AUTH_URL`         | no       | `https://` URL, or `http://` on localhost; replaces Google's authorization endpoint (end-to-end tests only).                                                          |
+| `GOOGLE_TOKEN_URL`        | no       | `https://` URL, or `http://` on localhost; replaces Google's token endpoint (end-to-end tests only).                                                                  |
 
 `GET /healthz` answers as long as the process is up; `GET /readyz` answers 200 only while Postgres responds to `SELECT 1` and 503 otherwise (Railway's deploy healthcheck, see [Operations](docs/operations.md)). Logs are JSON lines; each request carries an `x-request-id` (taken from the incoming header or generated) that appears as `reqId` in its log lines and is echoed in the response.
 
@@ -106,6 +107,7 @@ Build and run the image locally:
 docker build -t kith-server .
 docker run -p 3000:3000 \
   -e DATABASE_URL=postgres://kith_app:kith_app@host.docker.internal:5432/kith \
+  -e DATABASE_TLS=off \
   -e LLM_API_KEY=... \
   -e APP_ORIGIN=http://localhost:3000 \
   -e SESSION_SECRET=$(openssl rand -hex 32) \

@@ -13,21 +13,33 @@ if (databaseUrl === undefined && process.env.CI !== undefined) {
 describe('poolConfig', () => {
   const url = 'postgres://kith_app:secret@localhost:5432/kith';
 
-  it('connects without TLS off Railway', () => {
-    expect(poolConfig(url, {})).toEqual({
+  it('connects without TLS only when DATABASE_TLS is off', () => {
+    expect(poolConfig(url, { DATABASE_TLS: 'off' })).toEqual({
       connectionString: url,
       connectionTimeoutMillis: 5_000,
     });
   });
 
-  it("verifies the database against Supabase's root CA on Railway", () => {
-    const { ssl } = poolConfig(url, { RAILWAY_ENVIRONMENT: 'production' });
-    if (typeof ssl !== 'object') throw new Error('expected TLS options');
-    expect(ssl.rejectUnauthorized).not.toBe(false);
-    expect(new X509Certificate(String(ssl.ca)).subject).toContain(
-      'CN=Supabase Root 2021 CA',
-    );
-  });
+  it.each([{}, { DATABASE_TLS: '' }, { RAILWAY_ENVIRONMENT: 'production' }])(
+    "verifies the database against Supabase's root CA by default (%o)",
+    (env) => {
+      const { ssl } = poolConfig(url, env);
+      if (typeof ssl !== 'object') throw new Error('expected TLS options');
+      expect(ssl.rejectUnauthorized).not.toBe(false);
+      expect(new X509Certificate(String(ssl.ca)).subject).toContain(
+        'CN=Supabase Root 2021 CA',
+      );
+    },
+  );
+
+  it.each(['false', '0', 'disable', 'OFF'])(
+    'refuses DATABASE_TLS=%s',
+    (value) => {
+      expect(() => poolConfig(url, { DATABASE_TLS: value })).toThrow(
+        'DATABASE_TLS must be "off" or unset',
+      );
+    },
+  );
 });
 
 /** The one-time SQL from docs/operations.md, for a role and schema of its own. */
