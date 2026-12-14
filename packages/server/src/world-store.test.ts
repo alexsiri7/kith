@@ -103,6 +103,7 @@ describe.skipIf(databaseUrl === undefined)('Postgres persistence', () => {
         'moments',
         'prototype_worlds',
         'schema_migrations',
+        'sessions',
         'users',
         'world_events',
         'world_snapshots',
