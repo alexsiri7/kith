@@ -118,8 +118,10 @@ export function buildServer(options: ServerOptions): FastifyInstance {
       limitedGroup(request) === 'api'
         ? `player:${request.userId}`
         : `ip:${request.ip}`,
-    max: (_request, key) =>
-      key.startsWith('player:') ? apiRequestsPerMinute : authRequestsPerMinute,
+    max: (request) =>
+      limitedGroup(request) === 'api'
+        ? apiRequestsPerMinute
+        : authRequestsPerMinute,
   });
   app.register(auth, options.auth);
   app.register(worldApi, { worlds: options.worlds });
