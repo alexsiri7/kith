@@ -15,6 +15,7 @@ export interface Config {
   sentryDsn: string | undefined;
   appOrigin: string;
   sessionSecret: string;
+  previousSessionSecret: string | undefined;
   google: {
     clientId: string;
     clientSecret: string;
@@ -37,8 +38,8 @@ function hasProtocol(url: URL | undefined, protocols: string[]): boolean {
   return url !== undefined && protocols.includes(url.protocol);
 }
 
-// Error messages never include DATABASE_URL, LLM_API_KEY,
-// SESSION_SECRET or GOOGLE_CLIENT_SECRET values: startup errors end up in deploy logs.
+// Error messages never include DATABASE_URL, LLM_API_KEY, SESSION_SECRET,
+// PREVIOUS_SESSION_SECRET or GOOGLE_CLIENT_SECRET values: startup errors end up in deploy logs.
 export function loadConfig(env: Record<string, string | undefined>): Config {
   const problems: string[] = [];
   const required = (name: string): string => {
@@ -129,6 +130,18 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       `SESSION_SECRET must be at least ${minSessionSecretLength} characters`,
     );
   }
+  const previousSessionSecret =
+    env.PREVIOUS_SESSION_SECRET === ''
+      ? undefined
+      : env.PREVIOUS_SESSION_SECRET;
+  if (
+    previousSessionSecret !== undefined &&
+    previousSessionSecret.length < minSessionSecretLength
+  ) {
+    problems.push(
+      `PREVIOUS_SESSION_SECRET must be at least ${minSessionSecretLength} characters`,
+    );
+  }
 
   // Only the end-to-end tests point the URLs at a fake Google.
   const optionalUrl = (name: string, fallback: string): string => {
@@ -159,6 +172,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     sentryDsn,
     appOrigin,
     sessionSecret,
+    previousSessionSecret,
     google,
   };
 }

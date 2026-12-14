@@ -43,21 +43,22 @@ Production runs on Railway at <https://kith.interstellarai.net>, declared in `.r
 
 `packages/server` validates its environment at startup and refuses to start, listing every problem, if any of it is invalid:
 
-| Variable                 | Required | Rule                                                                                                                       |
-| ------------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `PORT`                   | no       | Integer 1–65535; defaults to 3000.                                                                                         |
-| `DATABASE_URL`           | yes      | `postgres://` or `postgresql://` URL, as Kith's own role (see [Operations](docs/operations.md#database)).                  |
-| `LLM_API_KEY`            | yes      | Non-empty; the Requesty key.                                                                                               |
-| `LLM_MODEL`              | no       | Requesty model as `provider/model`, one with a list price in `mind.ts`; defaults to `anthropic/claude-haiku-4-5-20251001`. |
-| `MIND_DAILY_CALLS`       | no       | Whole number; Claude calls each player's Kith may make a day (UTC); defaults to 300. 0 turns the mind off.                 |
-| `MIND_MONTHLY_SPEND_USD` | no       | Amount in US dollars all players' Claude calls may cost a month (UTC); defaults to 20.                                     |
-| `SENTRY_DSN`             | no       | URL; the server and the migration report errors there, without request bodies or cookies.                                  |
-| `APP_ORIGIN`             | yes      | Public origin, e.g. `https://kith.example` (no path).                                                                      |
-| `SESSION_SECRET`         | yes      | At least 32 characters.                                                                                                    |
-| `GOOGLE_CLIENT_ID`       | yes      | The Google OAuth client's id.                                                                                              |
-| `GOOGLE_CLIENT_SECRET`   | yes      | The Google OAuth client's secret.                                                                                          |
-| `GOOGLE_AUTH_URL`        | no       | URL; replaces Google's authorization endpoint (end-to-end tests only).                                                     |
-| `GOOGLE_TOKEN_URL`       | no       | URL; replaces Google's token endpoint (end-to-end tests only).                                                             |
+| Variable                  | Required | Rule                                                                                                                                                    |
+| ------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`                    | no       | Integer 1–65535; defaults to 3000.                                                                                                                      |
+| `DATABASE_URL`            | yes      | `postgres://` or `postgresql://` URL, as Kith's own role (see [Operations](docs/operations.md#database)).                                               |
+| `LLM_API_KEY`             | yes      | Non-empty; the Requesty key.                                                                                                                            |
+| `LLM_MODEL`               | no       | Requesty model as `provider/model`, one with a list price in `mind.ts`; defaults to `anthropic/claude-haiku-4-5-20251001`.                              |
+| `MIND_DAILY_CALLS`        | no       | Whole number; Claude calls each player's Kith may make a day (UTC); defaults to 300. 0 turns the mind off.                                              |
+| `MIND_MONTHLY_SPEND_USD`  | no       | Amount in US dollars all players' Claude calls may cost a month (UTC); defaults to 20.                                                                  |
+| `SENTRY_DSN`              | no       | URL; the server and the migration report errors there, without request bodies or cookies.                                                               |
+| `APP_ORIGIN`              | yes      | Public origin, e.g. `https://kith.example` (no path).                                                                                                   |
+| `SESSION_SECRET`          | yes      | At least 32 characters.                                                                                                                                 |
+| `PREVIOUS_SESSION_SECRET` | no       | At least 32 characters; the `SESSION_SECRET` it replaced, still accepted while rotating (see [Operations](docs/operations.md#rotating-session_secret)). |
+| `GOOGLE_CLIENT_ID`        | yes      | The Google OAuth client's id.                                                                                                                           |
+| `GOOGLE_CLIENT_SECRET`    | yes      | The Google OAuth client's secret.                                                                                                                       |
+| `GOOGLE_AUTH_URL`         | no       | URL; replaces Google's authorization endpoint (end-to-end tests only).                                                                                  |
+| `GOOGLE_TOKEN_URL`        | no       | URL; replaces Google's token endpoint (end-to-end tests only).                                                                                          |
 
 `GET /healthz` answers as long as the process is up; `GET /readyz` answers 200 only while Postgres responds to `SELECT 1` and 503 otherwise (Railway's deploy healthcheck, see [Operations](docs/operations.md)). Logs are JSON lines; each request carries an `x-request-id` (taken from the incoming header or generated) that appears as `reqId` in its log lines and is echoed in the response.
 
@@ -69,7 +70,7 @@ The server also serves static files: the playable v2.2 prototype (`prototype/dis
 
 Players sign in with Google (OpenID Connect, authorization code flow with PKCE). `GET /auth/google` sends the browser to Google; `GET /auth/google/callback` redeems the code for an ID token, creates the player's `users` row on first sign-in (keyed by the Google account's subject) and issues the session. A signed-out visitor to `/` gets the welcome card (`prototype/dist/welcome.html`) instead of the game.
 
-The session is a cookie, `kith_session`: HTTP-only, `Secure`, `SameSite=Lax`, signed with `SESSION_SECRET`, naming a row in `sessions` and holding an expiry 90 days out. Every request that carries a valid one gets it renewed for another 90 days, but never past a year from sign-in. Signing out (`POST /auth/sign-out`, the game's **Sign out** button) deletes the row, so every copy of that cookie stops working, while the player's other devices stay signed in; deleting a player's `sessions` rows signs them out everywhere, and rotating `SESSION_SECRET` signs everyone out.
+The session is a cookie, `__Host-kith_session`: HTTP-only, `Secure`, `SameSite=Lax`, signed with `SESSION_SECRET`, kept to this host by its `__Host-` prefix (browsers refuse one set with a `Domain`, so a sibling subdomain cannot plant it), naming a row in `sessions` and holding an expiry 90 days out. Every request that carries a valid one gets it renewed for another 90 days, but never past a year from sign-in. Signing out (`POST /auth/sign-out`, the game's **Sign out** button) deletes the row, so every copy of that cookie stops working, while the player's other devices stay signed in; deleting a player's `sessions` rows signs them out everywhere. Changing `SESSION_SECRET` alone signs everyone out; moving its old value to `PREVIOUS_SESSION_SECRET` keeps players signed in (see [Operations](docs/operations.md#rotating-session_secret)). A `kith_session` cookie, the name before the prefix, is still accepted and moved to the new name on its next use.
 
 Routes under `/api/` answer 401 without a valid session. State-changing requests (anything but `GET`, `HEAD` and `OPTIONS`) to them, and sign-out, also need an `Origin` equal to `APP_ORIGIN` (or, without one, `Sec-Fetch-Site: same-origin`) and answer 403 otherwise. Handlers read the player from `request.userId`.
 

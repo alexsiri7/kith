@@ -48,6 +48,7 @@ describe('Railway config', () => {
       'DATABASE_URL',
       'LLM_API_KEY',
       'SESSION_SECRET',
+      'PREVIOUS_SESSION_SECRET',
       'SENTRY_DSN',
       'GOOGLE_CLIENT_ID',
       'GOOGLE_CLIENT_SECRET',

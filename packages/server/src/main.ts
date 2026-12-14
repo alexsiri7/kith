@@ -26,6 +26,7 @@ const app = buildServer({
   auth: {
     appOrigin: config.appOrigin,
     sessionSecret: config.sessionSecret,
+    previousSessionSecret: config.previousSessionSecret,
     google: googleProvider(config.google),
     users: new PgUserStore(pool),
     sessions: new PgSessionStore(pool),

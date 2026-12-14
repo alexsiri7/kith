@@ -135,7 +135,7 @@ describe('startSentry', () => {
         method: 'POST',
         headers: {
           authorization: 'Bearer player-token',
-          cookie: 'kith_session=player-session',
+          cookie: `${sessionCookie}=player-session`,
           'content-type': 'application/json',
         },
         body: JSON.stringify({ world: 'player-world' }),

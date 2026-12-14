@@ -40,6 +40,7 @@ describe('loadConfig', () => {
       sentryDsn: 'https://key@sentry.example/1',
       appOrigin: 'https://kith.example',
       sessionSecret,
+      previousSessionSecret: undefined,
       google: {
         clientId: 'test-google-client-id',
         clientSecret: 'test-google-client-secret',
@@ -185,6 +186,24 @@ describe('loadConfig', () => {
     ).toContain('SESSION_SECRET must be at least 32 characters');
   });
 
+  it('takes PREVIOUS_SESSION_SECRET for rotating SESSION_SECRET', () => {
+    const previous = 'p'.repeat(32);
+    expect(
+      loadConfig({ ...validEnv, PREVIOUS_SESSION_SECRET: previous })
+        .previousSessionSecret,
+    ).toBe(previous);
+    expect(
+      loadConfig({ ...validEnv, PREVIOUS_SESSION_SECRET: '' })
+        .previousSessionSecret,
+    ).toBeUndefined();
+  });
+
+  it('requires PREVIOUS_SESSION_SECRET to be at least 32 characters', () => {
+    expect(
+      problemsFor({ ...validEnv, PREVIOUS_SESSION_SECRET: 'p'.repeat(31) }),
+    ).toContain('PREVIOUS_SESSION_SECRET must be at least 32 characters');
+  });
+
   it('rejects a SENTRY_DSN that is not a URL', () => {
     expect(problemsFor({ ...validEnv, SENTRY_DSN: 'not a url' })).toContain(
       'SENTRY_DSN must be a URL',
@@ -207,11 +226,13 @@ describe('loadConfig', () => {
       ...validEnv,
       DATABASE_URL: 'mysql://kith:db-password@localhost/kith',
       SESSION_SECRET: 'short-session-secret',
+      PREVIOUS_SESSION_SECRET: 'short-previous-secret',
       APP_ORIGIN: 'bad',
       GOOGLE_TOKEN_URL: 'bad',
     });
     expect(message).not.toContain('db-password');
     expect(message).not.toContain('short-session-secret');
+    expect(message).not.toContain('short-previous-secret');
     expect(message).not.toContain('test-llm-key');
     expect(message).not.toContain('test-google-client-secret');
   });
