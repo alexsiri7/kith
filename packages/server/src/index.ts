@@ -34,9 +34,10 @@ export function readAppFiles(gameDir: string): string[] {
 }
 
 /**
- * Sent on every response except Fastify's own 503 while it closes, which no
- * hook reaches. The policy leaves scripts and styles unrestricted: the game's
- * pages still run inline scripts.
+ * Sent on every response except those written before a request exists: Fastify's
+ * own 503 while it closes, and the 400/408/431 its client-error handler writes
+ * straight to the socket for a request Node cannot parse. The policy leaves
+ * scripts and styles unrestricted: the game's pages still run inline scripts.
  */
 const securityHeaders = {
   'strict-transport-security': 'max-age=31536000; includeSubDomains',
