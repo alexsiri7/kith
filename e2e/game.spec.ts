@@ -23,6 +23,7 @@ declare global {
   var drawEgg: (egg: { x: number }, t: number) => void;
   var camX: number;
   var speed: number;
+  var signOutSent: boolean;
   function save(): Promise<boolean>;
   const g: CanvasRenderingContext2D;
   const GROUND: number;
@@ -512,6 +513,33 @@ test('opens offline with the world saved in the browser', async ({
   await page.reload();
   await expect(page.locator('#intro')).toBeHidden();
   await expect(page.locator('#roster')).toContainText('Pip');
+});
+
+test('does not open offline as the game after signing out', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Sign in with Google' }).click();
+  await startWorld(page);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await expect(page.locator('#intro')).toBeHidden();
+  expect(await page.evaluate(() => caches.has('kith-shell'))).toBe(true);
+
+  // The connection drops before the sign-out request leaves.
+  await page.evaluate(() => {
+    signOutSent = false;
+    HTMLFormElement.prototype.submit = () => {
+      signOutSent = true;
+    };
+  });
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.waitForFunction(() => signOutSent);
+  expect(await page.evaluate(() => caches.has('kith-shell'))).toBe(false);
+
+  await context.setOffline(true);
+  await expect(page.reload()).rejects.toThrow();
 });
 
 test("downloads the player's data and deletes their account", async ({

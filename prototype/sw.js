@@ -1,5 +1,6 @@
 // Keeps the last page the server sent for /, so Kith opens offline with the world it saved in this browser.
 // Nothing else is cached: /api/, sign-in and every other request go straight to the network.
+// Signing out deletes this cache from the page (ui.js), so offline Kith never opens as the signed-in game after a sign-out.
 const CACHE = 'kith-shell', SHELL = '/';
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.add(SHELL))));
 self.addEventListener('fetch', e => {
