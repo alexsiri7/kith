@@ -529,6 +529,7 @@ test('does not open offline as the game after signing out', async ({
 
   // The connection drops before the sign-out request leaves.
   await page.evaluate(() => {
+    signOutSent = false;
     HTMLFormElement.prototype.submit = () => {
       signOutSent = true;
     };
