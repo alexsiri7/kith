@@ -73,6 +73,8 @@ To check a deploy: `https://kith.interstellarai.net/healthz` answers 200 while t
 
 In the `kith` service's **Deployments** tab, open the last good deploy and choose **Redeploy**. It goes through the same health check. Then revert the bad commit on `main`, or the next push deploys it again.
 
+Rolling back to a deploy from before the session cookie became `__Host-kith_session` signs every player out once: that build reads only the old `kith_session` cookie, which browsers no longer hold. They just sign in again.
+
 ## Database
 
 Kith's tables live in the shared Supabase "prod" database, which holds every project's tables. Kith keeps to a schema of its own, `kith`, and connects as a role of its own, `kith_app`, that can use that schema and nothing else: it is not `postgres`, owns no database, and is granted nothing outside `kith` beyond what every role has, so no bug or migration of Kith's can touch another project's tables.
