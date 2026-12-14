@@ -54,6 +54,11 @@ function kith(overrides: { signIn?: () => Promise<string> } = {}) {
       save: failing('worlds.save failed'),
       erase: failing('worlds.erase failed'),
     },
+    accounts: {
+      export: failing('accounts.export failed'),
+      erase: failing('accounts.erase failed'),
+      prune: failing('accounts.prune failed'),
+    },
     mind: {
       mind: { model: defaultModel, think: failing('think') },
       usage: {

@@ -9,6 +9,7 @@ import Fastify, {
   type FastifyRequest,
   type FastifyServerOptions,
 } from 'fastify';
+import { accountApi, type AccountStore } from './accounts.js';
 import { auth, type AuthOptions } from './auth.js';
 import { clientMountPath } from './client-mount.js';
 import { mindApi, type MindOptions } from './mind.js';
@@ -77,6 +78,7 @@ export interface ServerOptions {
   checkDatabase: () => Promise<unknown>;
   auth: AuthOptions;
   worlds: PrototypeWorldStore;
+  accounts: AccountStore;
   mind: MindOptions;
   /**
    * The built v2.2 prototype. `/` serves its game to signed-in players and
@@ -125,6 +127,7 @@ export function buildServer(options: ServerOptions): FastifyInstance {
   });
   app.register(auth, options.auth);
   app.register(worldApi, { worlds: options.worlds });
+  app.register(accountApi, { accounts: options.accounts });
   app.register(mindApi, options.mind);
 
   app.get('/healthz', () => ({ status: 'ok' }));

@@ -77,21 +77,23 @@ Routes under `/api/` answer 401 without a valid session. State-changing requests
 
 Worlds are stored in Postgres, in schema `kith` of a database shared with other projects ([Operations](docs/operations.md#database)). `packages/server/src/migrations.ts` holds the schema as an ordered list of SQL migrations, which name their tables unqualified and may not reach outside that schema; `node packages/server/dist/migrate-main.js` (which needs only `DATABASE_URL`) applies the ones not yet recorded in `schema_migrations` and runs as Railway's pre-deploy command, so the schema is current before a new version takes traffic. It refuses to run unless `DATABASE_URL`'s role resolves to schema `kith` and is neither a superuser nor the database's owner.
 
-| Table              | Holds                                                                                                          |
-| ------------------ | -------------------------------------------------------------------------------------------------------------- |
-| `users`            | Players, keyed by their Google account (`google_subject`).                                                     |
-| `worlds`           | One row per world: owner, name, current `version`, sim time, seed, last-seen time and scheduler lease.         |
-| `world_snapshots`  | The full world (the engine's save JSON) at every version.                                                      |
-| `world_events`     | Append-only game events, numbered per world. Nothing prunes them yet (see below).                              |
-| `moments`/`dreams` | The memory book: every moment and dream a world has held, kept forever even after the world itself drops them. |
-| `commands`         | Every player command received, numbered per world, for replay and debugging.                                   |
-| `prototype_worlds` | The live v2.2 game's world, one per player, as the game saves it; replaced by `worlds` at the engine cutover.  |
-| `mind_calls`       | One row per Claude call made for a player's Kith: model, tokens and cost, never the prompt or the reply.       |
-| `sessions`         | One row per sign-in: whose it is and when it ends for good; the session cookie names it.                       |
+| Table              | Holds                                                                                                                                                           |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `users`            | Players, keyed by their Google account (`google_subject`); erased accounts keep only their id until their mind calls age out.                                   |
+| `worlds`           | One row per world: owner, name, current `version`, sim time, seed, last-seen time and scheduler lease.                                                          |
+| `world_snapshots`  | The full world (the engine's save JSON) at every version.                                                                                                       |
+| `world_events`     | Append-only game events, numbered per world. Nothing prunes them yet (see below).                                                                               |
+| `moments`/`dreams` | The memory book: every moment and dream a world has held, kept forever even after the world itself drops them.                                                  |
+| `commands`         | Every player command received, numbered per world, for replay and debugging.                                                                                    |
+| `prototype_worlds` | The live v2.2 game's world, one per player, as the game saves it; replaced by `worlds` at the engine cutover.                                                   |
+| `mind_calls`       | One row per Claude call made for a player's Kith: model, tokens and cost, never the prompt or the reply; kept until the end of the UTC month they were made in. |
+| `sessions`         | One row per sign-in: whose it is and when it ends for good; the session cookie names it.                                                                        |
 
 `PgWorldStore` (`packages/server/src/world-store.ts`) implements the `WorldStore` interface. `save(worldId, baseVersion, world, events)` writes the next version only if the stored version is still `baseVersion` and throws `WorldVersionConflict` otherwise, so two writers never silently overwrite each other. Loaded snapshots go through the engine's save migrations and validation. `pruneEvents(now)` implements the event retention — routine events older than 30 days are deleted — but nothing calls it yet: until a scheduler does, `world_events` grows without bound.
 
 The live game saves through `/api/world` (`packages/server/src/prototype-worlds.ts`). `GET` returns the signed-in player's `{ state, version }`, or 404 with the `version` when they have none. `PUT` takes `{ state, version }` of at most 2 MiB and saves it as the next version only if `version` is still the stored one (0 for a first save); otherwise it answers 409 with the stored `{ state, version }`, and the game reloads that world with the toast "Updated from your other device". `DELETE` is Start over: it forgets the world but keeps counting versions, so a device still holding the old world can't save it back. The game keeps its world in `localStorage` too, so it opens and plays offline and uploads the changes on its next save once the server is reachable again. A world the browser kept from before the server (`kith.world.v1` with no `kith.sync.v1`) is offered once, when the player has never had a world on the server (404 at version 0): "Bring your garden here" uploads it as their first save, and "Start fresh" forgets it.
+
+A player's own data goes through `/api/account` (`packages/server/src/accounts.ts`), from **Download my data** and **Delete my account** in the game's Time tab. `GET` downloads `kith-data.json`: their account, world, sessions (without their ids) and mind calls. `DELETE` erases the account and signs them out on every device: their email, name and Google subject, sessions and worlds go at once, and so does their `users` row unless they made Claude calls this month. Those calls still count toward `MIND_MONTHLY_SPEND_USD`, so they stay under the nameless row until the month ends; otherwise erasing an account and signing in again would spend the cap afresh. Every hour, and when it starts, the server deletes the mind calls from before this month and the erased accounts left without any. Signing in again with the same Google account starts a new account.
 
 ### The Kith's mind
 

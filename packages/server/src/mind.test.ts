@@ -11,6 +11,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import type { AccountStore } from './accounts.js';
 import { sessionCookie } from './auth.js';
 import type { PrototypeWorldStore } from './prototype-worlds.js';
 import { buildServer } from './index.js';
@@ -34,6 +35,12 @@ import { PgUserStore } from './users.js';
 const appOrigin = 'https://kith.example';
 const day = 24 * 60 * 60 * 1000;
 const prompt = 'You are the mind of Pip. Respond with JSON only: {"say":"..."}';
+
+const noAccounts: AccountStore = {
+  export: () => Promise.reject(new Error('no accounts here')),
+  erase: () => Promise.reject(new Error('no accounts here')),
+  prune: () => Promise.reject(new Error('no accounts here')),
+};
 
 const noWorlds: PrototypeWorldStore = {
   load: () => Promise.reject(new Error('no worlds here')),
@@ -141,6 +148,7 @@ describe('/api/mind', () => {
         },
       },
       worlds: noWorlds,
+      accounts: noAccounts,
       mind: {
         mind,
         usage,

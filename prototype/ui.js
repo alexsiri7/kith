@@ -981,10 +981,13 @@ function renderPanel() {
     el.innerHTML = `<p class="hint">A garden day lasts ${24 / world.scale} real hours, and ${esc(c.name)} lives about two real weeks. Test controls below: skipping time counts as being away.</p>
       <div class="row wrap"><button data-skip="1">Skip 1 hour</button><button data-skip="6">Skip 6 hours</button><button data-skip="24">Skip 1 day</button></div>
       <div class="row wrap"><button data-speed="1" class="${speed === 1 ? '' : 'ghost'}">Real time</button><button data-speed="60" class="${speed === 60 ? '' : 'ghost'}">60× speed</button></div>
-      <div class="row"><button id="bt-reset" class="ghost danger">Start over</button></div>`;
+      <div class="row"><button id="bt-reset" class="ghost danger">Start over</button></div>
+      <div class="row wrap"><button id="bt-export" class="ghost">Download my data</button><button id="bt-delete" class="ghost danger">Delete my account</button></div>`;
     el.querySelectorAll('[data-skip]').forEach(b => b.onclick = () => skip(+b.dataset.skip));
     el.querySelectorAll('[data-speed]').forEach(b => b.onclick = () => { speed = +b.dataset.speed; renderPanel(); });
     $('#bt-reset').onclick = () => { if (!confirm('Erase this world and start again?')) return; fetch('/api/world', { method: 'DELETE' }).then(res => { if (!res.ok) throw new Error(res.status); world = null; forget(); location.reload(); }).catch(() => toast('Starting over needs a connection.')); };
+    $('#bt-export').onclick = () => fetch('/api/account', { cache: 'no-store' }).then(res => { if (!res.ok) throw new Error(res.status); return res.blob(); }).then(blob => { const a = document.createElement('a'), url = URL.createObjectURL(blob); a.href = url; a.download = 'kith-data.json'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 10e3); }).catch(() => toast('Downloading your data needs a connection.'));
+    $('#bt-delete').onclick = () => { if (!confirm('Delete your account? This erases your world and everything Kith keeps about you, on every device. It cannot be undone.')) return; fetch('/api/account', { method: 'DELETE' }).then(res => { if (!res.ok) throw new Error(res.status); world = null; forget(); location.reload(); }).catch(() => toast('Deleting your account needs a connection.')); };
   }
 }
 function teachHelp(c) {

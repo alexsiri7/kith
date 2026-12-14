@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AccountStore } from './accounts.js';
 import {
   sessionCookie,
   sessionLifetimeSeconds,
@@ -21,6 +22,12 @@ const clientId = 'kith-client-id';
 const clientSecret = 'kith-client-secret';
 const tokenUrl = 'https://google.test/token';
 const day = 24 * 60 * 60 * 1000;
+
+const noAccounts: AccountStore = {
+  export: () => Promise.reject(new Error('no accounts here')),
+  erase: () => Promise.reject(new Error('no accounts here')),
+  prune: () => Promise.reject(new Error('no accounts here')),
+};
 
 const noWorlds: PrototypeWorldStore = {
   load: () => Promise.reject(new Error('no worlds here')),
@@ -153,6 +160,7 @@ describe('Google sign-in', () => {
         sessions: new MemorySessionStore(),
       },
       worlds: noWorlds,
+      accounts: noAccounts,
       mind: noMind,
     });
     app.get('/api/probe', (request) => ({ userId: request.userId }));
