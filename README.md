@@ -41,7 +41,7 @@ Production runs on Railway at <https://kith.interstellarai.net>, declared in `.r
 
 ## Server
 
-`packages/server` validates its environment at startup and refuses to start, listing every problem, if any of it is invalid:
+`packages/server` validates its environment at startup and refuses to start, listing every problem, if any of it is invalid (`DATABASE_TLS` is checked separately, when the database connects, and fails on its own):
 
 | Variable                  | Required | Rule                                                                                                                                                                  |
 | ------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

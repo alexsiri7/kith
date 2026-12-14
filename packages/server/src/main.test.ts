@@ -146,6 +146,7 @@ describe('server entrypoint', () => {
   });
 
   it('connects to DATABASE_URL over TLS verified against Supabase by default', async () => {
+    vi.stubEnv('DATABASE_TLS', undefined);
     await import('./main.js');
 
     expect(poolConfigs).toEqual([
