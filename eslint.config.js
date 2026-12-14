@@ -66,5 +66,20 @@ export default tseslint.config(
       ],
     },
   },
+  // A route may be public, so handlers read the player through signedInUser,
+  // which refuses public routes, rather than asserting userId is set.
+  {
+    files: ['packages/server/**'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "TSNonNullExpression > MemberExpression[property.name='userId']",
+          message: 'Read the player with signedInUser(request).',
+        },
+      ],
+    },
+  },
   prettier,
 );

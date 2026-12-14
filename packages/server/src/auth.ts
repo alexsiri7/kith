@@ -12,6 +12,10 @@ declare module 'fastify' {
     /** The signed-in user, or null when the request carries no valid session. */
     userId: string | null;
   }
+  interface FastifyContextConfig {
+    /** Answered without a session; every other route needs one. */
+    public?: boolean;
+  }
 }
 
 export interface AuthOptions {
@@ -68,6 +72,22 @@ export function clearSessionCookie(reply: FastifyReply): FastifyReply {
   return reply.clearCookie(sessionCookie, { path: '/', secure: true });
 }
 
+/** Route options for a route answered without a session. */
+export const publicRoute = { config: { public: true } };
+
+/**
+ * The player a route that needs a session is answering. Throws on a public
+ * route, which may be answering a signed-out visitor.
+ */
+export function signedInUser(request: FastifyRequest): string {
+  if (request.routeOptions.config.public === true || request.userId === null) {
+    throw new Error(
+      `${request.method} ${request.routeOptions.url} is public and has no signed-in user`,
+    );
+  }
+  return request.userId;
+}
+
 function unsigned(request: FastifyRequest, name: string): string | null {
   const raw = request.cookies[name];
   if (raw === undefined) return null;
@@ -110,8 +130,9 @@ function pkceChallenge(verifier: string): string {
  * Google sign-in and the session cookie it issues. Every request learns its
  * `userId`, and a valid session is renewed for another 90 days on each use,
  * never past a year from sign-in. Signing out ends the session on the server.
- * Routes under `/api/` answer 401 without a session, and 403 to a
- * state-changing request from another origin.
+ * Every route answers 401 without a session unless its config marks it
+ * `public`, and 403 to a state-changing request from another origin; handlers
+ * read the player with `signedInUser`.
  */
 export const auth = fp<AuthOptions>(async (app, options) => {
   const redirectUri = `${options.appOrigin}${callbackPath}`;
@@ -133,20 +154,21 @@ export const auth = fp<AuthOptions>(async (app, options) => {
       reply.clearCookie(legacySessionCookie, { path: '/' });
     }
 
-    if (request.routeOptions.url?.startsWith('/api/')) {
-      if (request.userId === null) {
-        return reply.code(401).send({ error: 'Sign in first' });
-      }
-      if (
-        !safeMethods.has(request.method) &&
-        !isSameOrigin(request, options.appOrigin)
-      ) {
-        return reply.code(403).send({ error: 'Cross-origin request refused' });
-      }
+    // Opt-out rather than opt-in, so a new route is never public by accident.
+    // Unknown URLs skip the gate and still answer 404.
+    if (request.is404 || request.routeOptions.config.public === true) return;
+    if (request.userId === null) {
+      return reply.code(401).send({ error: 'Sign in first' });
+    }
+    if (
+      !safeMethods.has(request.method) &&
+      !isSameOrigin(request, options.appOrigin)
+    ) {
+      return reply.code(403).send({ error: 'Cross-origin request refused' });
     }
   });
 
-  app.get('/auth/google', async (_request, reply) => {
+  app.get('/auth/google', publicRoute, async (_request, reply) => {
     const state = randomBytes(16).toString('base64url');
     const codeVerifier = randomBytes(32).toString('base64url');
     reply.setCookie(oauthCookie, `${state}:${codeVerifier}`, {
@@ -166,6 +188,7 @@ export const auth = fp<AuthOptions>(async (app, options) => {
   app.get<{ Querystring: { code?: string; state?: string } }>(
     callbackPath,
     {
+      ...publicRoute,
       schema: {
         querystring: {
           type: 'object',
@@ -222,7 +245,7 @@ export const auth = fp<AuthOptions>(async (app, options) => {
       'application/x-www-form-urlencoded',
       (_request, _payload, done) => done(null),
     );
-    signOut.post('/auth/sign-out', async (request, reply) => {
+    signOut.post('/auth/sign-out', publicRoute, async (request, reply) => {
       if (!isSameOrigin(request, options.appOrigin)) {
         return reply.code(403).send({ error: 'Cross-origin request refused' });
       }

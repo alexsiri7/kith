@@ -1,6 +1,7 @@
 import { prototypeSave } from '@kith/content';
 import fp from 'fastify-plugin';
 import type pg from 'pg';
+import { signedInUser } from './auth.js';
 
 export type PrototypeState = Record<string, unknown>;
 
@@ -116,9 +117,8 @@ export const worldBodyLimit = 2 * 1024 * 1024;
  */
 export const worldApi = fp<{ worlds: PrototypeWorldStore }>(
   async (app, { worlds }) => {
-    // auth answers 401 to /api/ requests without a session, so userId is set.
     app.get('/api/world', async (request, reply) => {
-      const world = await worlds.load(request.userId!);
+      const world = await worlds.load(signedInUser(request));
       if (world.state === null) {
         // The version lets the game's first save start where the last world left off.
         return reply
@@ -142,7 +142,7 @@ export const worldApi = fp<{ worlds: PrototypeWorldStore }>(
         const { state, version } = request.body;
         try {
           return {
-            version: await worlds.save(request.userId!, version, state),
+            version: await worlds.save(signedInUser(request), version, state),
           };
         } catch (error) {
           if (!(error instanceof PrototypeWorldConflict)) throw error;
@@ -152,7 +152,7 @@ export const worldApi = fp<{ worlds: PrototypeWorldStore }>(
     );
 
     app.delete('/api/world', async (request, reply) => {
-      await worlds.erase(request.userId!);
+      await worlds.erase(signedInUser(request));
       return reply.code(204).send();
     });
   },

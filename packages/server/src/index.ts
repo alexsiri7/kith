@@ -10,7 +10,7 @@ import Fastify, {
   type FastifyServerOptions,
 } from 'fastify';
 import { accountApi, type AccountStore } from './accounts.js';
-import { auth, type AuthOptions } from './auth.js';
+import { auth, publicRoute, type AuthOptions } from './auth.js';
 import { clientMountPath } from './client-mount.js';
 import { mindApi, type MindOptions } from './mind.js';
 import { worldApi, type PrototypeWorldStore } from './prototype-worlds.js';
@@ -148,8 +148,8 @@ export function buildServer(options: ServerOptions): FastifyInstance {
   app.register(accountApi, { accounts: options.accounts });
   app.register(mindApi, options.mind);
 
-  app.get('/healthz', () => ({ status: 'ok' }));
-  app.get('/readyz', async (request, reply) => {
+  app.get('/healthz', publicRoute, () => ({ status: 'ok' }));
+  app.get('/readyz', publicRoute, async (request, reply) => {
     try {
       await options.checkDatabase();
       return { status: 'ready' };
@@ -166,22 +166,31 @@ export function buildServer(options: ServerOptions): FastifyInstance {
       serve: false,
       ...uncached,
     });
-    app.get('/', (request, reply) =>
+    app.get('/', publicRoute, (request, reply) =>
       reply.sendFile(request.userId === null ? 'welcome.html' : 'kith.html'),
     );
     for (const file of readAppFiles(options.gameDir)) {
-      app.get(`/${file}`, (_request, reply) => reply.sendFile(file));
+      app.get(`/${file}`, publicRoute, (_request, reply) =>
+        reply.sendFile(file),
+      );
     }
   }
   if (options.clientDir !== undefined) {
-    app.register(fastifyStatic, {
-      root: options.clientDir,
-      prefix: clientMountPath,
-      redirect: true,
-      // Nothing sends files by hand, and a second reply.sendFile decoration
-      // would clash with the game's.
-      decorateReply: false,
-      ...uncached,
+    const clientDir = options.clientDir;
+    app.register(async (client) => {
+      // @fastify/static takes no route config, so its routes are marked here.
+      client.addHook('onRoute', (route) => {
+        route.config = { ...route.config, ...publicRoute.config };
+      });
+      await client.register(fastifyStatic, {
+        root: clientDir,
+        prefix: clientMountPath,
+        redirect: true,
+        // Nothing sends files by hand, and a second reply.sendFile decoration
+        // would clash with the game's.
+        decorateReply: false,
+        ...uncached,
+      });
     });
   }
   return app;
