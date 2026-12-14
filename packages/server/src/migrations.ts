@@ -129,6 +129,21 @@ export const SCHEMA_MIGRATIONS: readonly SchemaMigration[] = [
       CREATE INDEX mind_calls_called_at ON mind_calls (called_at);
     `,
   },
+  {
+    name: '005_sessions',
+    sql: `
+      -- One row per sign-in. The session cookie names its row, so deleting the
+      -- row (sign-out) revokes every copy of that cookie. expires_at is the
+      -- absolute lifetime; using the session never extends it.
+      CREATE TABLE sessions (
+        id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id uuid NOT NULL REFERENCES users (id),
+        created_at timestamptz NOT NULL DEFAULT now(),
+        expires_at timestamptz NOT NULL
+      );
+      CREATE INDEX sessions_user_id ON sessions (user_id);
+    `,
+  },
 ];
 
 // Arbitrary, but fixed: every process migrating this database must agree on it.

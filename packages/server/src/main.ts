@@ -11,6 +11,7 @@ import { buildServer } from './index.js';
 import { PgMindUsage, requestyMind } from './mind.js';
 import { PgPrototypeWorldStore } from './prototype-worlds.js';
 import { startSentry } from './sentry.js';
+import { PgSessionStore } from './sessions.js';
 import { PgUserStore } from './users.js';
 
 const config = loadConfig(process.env);
@@ -24,6 +25,7 @@ const app = buildServer({
     sessionSecret: config.sessionSecret,
     google: googleProvider(config.google),
     users: new PgUserStore(pool),
+    sessions: new PgSessionStore(pool),
   },
   worlds: new PgPrototypeWorldStore(pool),
   mind: {

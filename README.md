@@ -67,7 +67,7 @@ The server also serves static files: the playable v2.2 prototype (`prototype/dis
 
 Players sign in with Google (OpenID Connect, authorization code flow with PKCE). `GET /auth/google` sends the browser to Google; `GET /auth/google/callback` redeems the code for an ID token, creates the player's `users` row on first sign-in (keyed by the Google account's subject) and issues the session. A signed-out visitor to `/` gets the welcome card (`prototype/dist/welcome.html`) instead of the game.
 
-The session is a cookie, `kith_session`: HTTP-only, `Secure`, `SameSite=Lax`, signed with `SESSION_SECRET`, holding the user id and an expiry 90 days out. Every request that carries a valid one gets it renewed for another 90 days. It is not stored server-side, so signing out (`POST /auth/sign-out`, the game's **Sign out** button) clears it from the browser but cannot revoke a copy taken elsewhere; rotating `SESSION_SECRET` signs everyone out.
+The session is a cookie, `kith_session`: HTTP-only, `Secure`, `SameSite=Lax`, signed with `SESSION_SECRET`, naming a row in `sessions` and holding an expiry 90 days out. Every request that carries a valid one gets it renewed for another 90 days, but never past a year from sign-in. Signing out (`POST /auth/sign-out`, the game's **Sign out** button) deletes the row, so every copy of that cookie stops working, while the player's other devices stay signed in; deleting a player's `sessions` rows signs them out everywhere, and rotating `SESSION_SECRET` signs everyone out.
 
 Routes under `/api/` answer 401 without a valid session. State-changing requests (anything but `GET`, `HEAD` and `OPTIONS`) to them, and sign-out, also need an `Origin` equal to `APP_ORIGIN` (or, without one, `Sec-Fetch-Site: same-origin`) and answer 403 otherwise. Handlers read the player from `request.userId`.
 
@@ -85,6 +85,7 @@ Worlds are stored in Postgres, in schema `kith` of a database shared with other 
 | `commands`         | Every player command received, numbered per world, for replay and debugging.                                   |
 | `prototype_worlds` | The live v2.2 game's world, one per player, as the game saves it; replaced by `worlds` at the engine cutover.  |
 | `mind_calls`       | One row per Claude call made for a player's Kith: model, tokens and cost, never the prompt or the reply.       |
+| `sessions`         | One row per sign-in: whose it is and when it ends for good; the session cookie names it.                       |
 
 `PgWorldStore` (`packages/server/src/world-store.ts`) implements the `WorldStore` interface. `save(worldId, baseVersion, world, events)` writes the next version only if the stored version is still `baseVersion` and throws `WorldVersionConflict` otherwise, so two writers never silently overwrite each other. Loaded snapshots go through the engine's save migrations and validation. `pruneEvents(now)` implements the event retention — routine events older than 30 days are deleted — but nothing calls it yet: until a scheduler does, `world_events` grows without bound.
 

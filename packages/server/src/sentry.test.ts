@@ -42,6 +42,12 @@ function kith(overrides: { signIn?: () => Promise<string> } = {}) {
           }),
       },
       users: { signIn: overrides.signIn ?? failing('signIn') },
+      // Each session id names its player.
+      sessions: {
+        start: failing('sessions.start'),
+        find: async (id) => ({ userId: id, expiresAt: Infinity }),
+        end: failing('sessions.end'),
+      },
     },
     worlds: {
       load: failing('worlds.load failed'),

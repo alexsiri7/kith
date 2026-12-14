@@ -55,6 +55,11 @@ describe('server', () => {
         sessionSecret: 's'.repeat(32),
         google: unusedGoogle,
         users: { signIn: () => Promise.reject(new Error('no users here')) },
+        sessions: {
+          start: () => Promise.reject(new Error('no sessions here')),
+          find: () => Promise.reject(new Error('no sessions here')),
+          end: () => Promise.reject(new Error('no sessions here')),
+        },
       },
       worlds: noWorlds,
       mind: noMind,
