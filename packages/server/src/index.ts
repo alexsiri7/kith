@@ -88,7 +88,8 @@ export interface ServerOptions {
   gameDir?: string;
   /** The new client's build, served under `clientMountPath`. */
   clientDir?: string;
-  logger?: FastifyServerOptions['logger'];
+  /** Defaults to logging JSON lines to stdout. */
+  logger?: Exclude<FastifyServerOptions['logger'], true>;
 }
 
 // Fastify's own request summary logs the query string, which carries
@@ -99,12 +100,12 @@ const requestSummary = (request: FastifyRequest) => ({
 });
 
 function loggerOptions(
-  logger: ServerOptions['logger'] = true,
+  logger: ServerOptions['logger'] = {},
 ): NonNullable<ServerOptions['logger']> {
   if (logger === false) return false;
   return {
-    ...(logger === true ? {} : logger),
-    serializers: { req: requestSummary },
+    ...logger,
+    serializers: { ...logger.serializers, req: requestSummary },
   };
 }
 

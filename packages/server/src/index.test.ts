@@ -180,6 +180,30 @@ describe('server', () => {
     }
   });
 
+  it('summarises requests without their query string or the visitor address by default', async () => {
+    const server = build({ logger: undefined });
+    let summary: unknown;
+    server.addHook('onResponse', async (request) => {
+      const serializers = (
+        request.log as unknown as Record<
+          symbol,
+          Record<string, (value: unknown) => unknown>
+        >
+      )[Symbol.for('pino.serializers')];
+      summary = serializers?.req?.(request);
+    });
+    await server.inject({
+      method: 'GET',
+      url: '/auth/google/callback?code=secret-code&state=secret-state',
+      remoteAddress: '203.0.113.7',
+    });
+    const logged = JSON.stringify(summary);
+    expect(logged).toContain('/auth/google/callback');
+    for (const secret of ['secret-code', 'secret-state', '203.0.113.7']) {
+      expect(logged).not.toContain(secret);
+    }
+  });
+
   async function staticDir(files: Record<string, string>): Promise<string> {
     const dir = await mkdtemp(join(tmpdir(), 'kith-static-'));
     dirs.push(dir);
