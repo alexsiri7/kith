@@ -107,6 +107,32 @@ describe('server', () => {
     expect(res.headers['x-request-id']).toMatch(uuid);
   });
 
+  it('sends the security headers on every response', async () => {
+    const server = build({
+      gameDir: await staticDir({
+        'welcome.html': '<p>kith-welcome</p>',
+        'app-files.json': '[]',
+      }),
+    });
+    for (const url of ['/', '/healthz', '/nowhere']) {
+      const res = await server.inject({ method: 'GET', url });
+      expect(res.headers, url).toMatchObject({
+        'strict-transport-security': 'max-age=31536000; includeSubDomains',
+        'x-content-type-options': 'nosniff',
+        'referrer-policy': 'same-origin',
+      });
+      const policy = String(res.headers['content-security-policy']);
+      for (const directive of [
+        "frame-ancestors 'none'",
+        "object-src 'none'",
+        "base-uri 'none'",
+      ]) {
+        expect(policy, url).toContain(directive);
+      }
+      expect(policy, url).not.toMatch(/script-src|style-src|default-src/);
+    }
+  });
+
   it('logs JSON lines tagged with the request id', async () => {
     const lines: string[] = [];
     await build({
