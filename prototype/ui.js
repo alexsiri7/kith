@@ -1096,9 +1096,10 @@ window.addEventListener('resize', resize);
 
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { tab = b.dataset.tab; renderPanel(); });
 // Signing out waits for the last save to reach the server, then clears the cache so the next player on this browser never sees or uploads this world.
+// It also drops the service worker's offline copy of the signed-in page (sw.js's kith-shell), so this browser never opens offline as if still signed in.
 $('form[action="/auth/sign-out"]').addEventListener('submit', e => {
   e.preventDefault(); const form = e.currentTarget;
-  save().then(saved => { if (!saved) return toast('Signing out needs a connection, so your last changes are saved first.'); world = null; forget(); form.submit(); });
+  save().then(saved => { if (!saved) return toast('Signing out needs a connection, so your last changes are saved first.'); world = null; forget(); return (window.caches ? caches.delete('kith-shell') : Promise.resolve()).catch(() => {}).then(() => form.submit()); });
 });
 $('#talk').addEventListener('submit', e => { e.preventDefault(); const i = $('#msg'); const v = i.value; i.value = ''; talk(v); i.placeholder = 'Say something'; });
 $('#start').addEventListener('submit', e => {
