@@ -4,3 +4,6 @@ node_modules
 .git
 .github
 *.tsbuildinfo
+**/.env*
+**/*.pem
+**/*.key
