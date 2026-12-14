@@ -89,11 +89,20 @@ export interface WorldSave {
   version: number;
 }
 
+/** The largest version the `integer` column `prototype_worlds.version` holds. */
+const maxVersion = 2 ** 31 - 1;
+
 /** Checks the version and that the state is a prototype world. */
 export function isWorldSave(body: unknown): body is WorldSave {
   if (typeof body !== 'object' || body === null) return false;
   const { state, version } = body as Record<string, unknown>;
-  if (!Number.isSafeInteger(version) || (version as number) < 0) return false;
+  if (
+    !Number.isInteger(version) ||
+    (version as number) < 0 ||
+    (version as number) > maxVersion
+  ) {
+    return false;
+  }
   return prototypeSave.safeParse(state).success;
 }
 

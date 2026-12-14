@@ -220,6 +220,10 @@ describe.skipIf(databaseUrl === undefined)('/api/world', () => {
     ['with a negative version', { state: savedWorld, version: -1 }],
     ['with a fractional version', { state: savedWorld, version: 1.5 }],
     ['with a version given as text', { state: savedWorld, version: '0' }],
+    [
+      'with a version beyond any the database stores',
+      { state: savedWorld, version: 2_147_483_648 },
+    ],
   ])('refuses a save %s', async (_case, body) => {
     const player = await newPlayer();
     const res = await player.put(body);
