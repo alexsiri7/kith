@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import fastifyStatic from '@fastify/static';
 import Fastify, {
   type FastifyInstance,
+  type FastifyReply,
+  type FastifyRequest,
   type FastifyServerOptions,
 } from 'fastify';
 import { auth, type AuthOptions } from './auth.js';
@@ -31,6 +33,29 @@ export function readAppFiles(gameDir: string): string[] {
   return files;
 }
 
+/**
+ * Sent on every response Fastify builds a reply for. Replies written before
+ * that — Fastify's own 503 while it closes, and the errors Node or
+ * Fastify write straight to the socket for a request they refuse to route
+ * (unparseable, oversized, missing Host, unknown Expect, timed out) — go
+ * without; no page is served that way. The policy leaves scripts and styles
+ * unrestricted: the game's pages still run inline scripts.
+ */
+const securityHeaders = {
+  'strict-transport-security': 'max-age=31536000; includeSubDomains',
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'same-origin',
+  'content-security-policy':
+    "frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
+} as const;
+
+function stampHeaders(
+  request: FastifyRequest,
+  reply: FastifyReply,
+): FastifyReply {
+  return reply.header('x-request-id', request.id).headers(securityHeaders);
+}
+
 export interface ServerOptions {
   checkDatabase: () => Promise<unknown>;
   auth: AuthOptions;
@@ -53,9 +78,15 @@ export function buildServer(options: ServerOptions): FastifyInstance {
     // Honour an upstream id so logs correlate across proxies.
     requestIdHeader: 'x-request-id',
     genReqId: () => randomUUID(),
+    // Malformed URLs are answered before any hook runs.
+    frameworkErrors: (error, request, reply) => {
+      stampHeaders(request, reply)
+        .code(error.statusCode ?? 500)
+        .send(error);
+    },
   });
   app.addHook('onRequest', async (request, reply) => {
-    reply.header('x-request-id', request.id);
+    stampHeaders(request, reply);
   });
   app.register(auth, options.auth);
   app.register(worldApi, { worlds: options.worlds });
