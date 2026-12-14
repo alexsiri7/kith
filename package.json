@@ -8,6 +8,7 @@
   },
   "scripts": {
     "typecheck": "tsc && tsc -p e2e && pnpm -r typecheck",
+    "type-check": "tsc && tsc -p e2e && pnpm -r typecheck",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "test": "vitest run",
