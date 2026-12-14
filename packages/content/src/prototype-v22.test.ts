@@ -270,9 +270,76 @@ describe('prototype v2.2 import', () => {
       'a blank syllable',
       { genome: { ...fixture.kith[0]!.genome, syll: [''] } },
     ],
+    ['a name longer than any the game gives', { name: 'x'.repeat(201) }],
+    [
+      'too many beliefs',
+      {
+        beliefs: Array.from({ length: 21 }, () => ({
+          about: 'river',
+          feel: 0,
+          text: '',
+          s: 0.5,
+        })),
+      },
+    ],
   ])('refuses a Kith with %s as a save', (_, field) => {
     const odd = { ...fixture, kith: [{ ...fixture.kith[0]!, ...field }] };
     expect(() => load(odd)).toThrow('Not a prototype v2.2 save');
+  });
+
+  it.each([
+    ['negative coins', { coins: -1 }],
+    ['more coins than any garden earns', { coins: 1_000_000_001 }],
+    ['a player name longer than any', { playerName: 'x'.repeat(201) }],
+    [
+      'a log line longer than any',
+      { log: [{ ...fixture.log[0]!, text: 'x'.repeat(2001) }] },
+    ],
+    [
+      'a longer log than the game keeps',
+      { log: Array.from({ length: 1001 }, () => fixture.log[0]!) },
+    ],
+  ])('refuses a save with %s', (_, field) => {
+    expect(() => load({ ...fixture, ...field })).toThrow(
+      'Not a prototype v2.2 save',
+    );
+  });
+
+  it('loads a save at the furthest the game itself goes', () => {
+    const [pip] = fixture.kith;
+    const word = 'a'.repeat(120);
+    const kith = Array.from({ length: 8 }, (_, i) => ({
+      ...pip!,
+      id: `kith${i}`,
+      name: `Kith${i}`.padEnd(16, 'x'),
+      alive: i >= 2,
+      stage: i >= 2 ? pip!.stage : 'dead',
+      kin: {},
+      lex: { ...pip!.lex, [word]: { m: word, s: 0.5 } },
+      beliefs: Array.from({ length: 8 }, () => ({
+        about: 'river',
+        feel: 0,
+        text: 'x'.repeat(60),
+        s: 0.5,
+      })),
+    }));
+    const furthest = {
+      ...fixture,
+      sel: 'kith2',
+      kith,
+      log: Array.from({ length: 800 }, () => fixture.log[0]!),
+      dreams: Array.from({ length: 40 }, () => ({
+        t: fixture.dreams[0]!.t,
+        who: kith[2]!.name,
+        text: 'x'.repeat(280),
+      })),
+    };
+    const world = load(furthest);
+    expect(world.log).toHaveLength(800);
+    expect(world.dreams).toHaveLength(40);
+    expect(
+      Object.values(world.entities).filter((e) => e.type === 'kith'),
+    ).toHaveLength(8);
   });
 
   it('refuses anything that is not a prototype save', () => {
