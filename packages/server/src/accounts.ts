@@ -1,6 +1,6 @@
 import fp from 'fastify-plugin';
 import type pg from 'pg';
-import { sessionCookie } from './auth.js';
+import { clearSessionCookie } from './auth.js';
 import type { PrototypeState } from './prototype-worlds.js';
 
 /** Everything Kith keeps about a player, as they download it. */
@@ -194,7 +194,7 @@ export const accountApi = fp<{ accounts: AccountStore }>(
 
     app.delete('/api/account', async (request, reply) => {
       await accounts.erase(request.userId!);
-      return reply.clearCookie(sessionCookie, { path: '/' }).code(204).send();
+      return clearSessionCookie(reply).code(204).send();
     });
   },
 );

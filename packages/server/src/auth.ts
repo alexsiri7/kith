@@ -64,6 +64,10 @@ function issueSession(
   });
 }
 
+export function clearSessionCookie(reply: FastifyReply): FastifyReply {
+  return reply.clearCookie(sessionCookie, { path: '/', secure: true });
+}
+
 function unsigned(request: FastifyRequest, name: string): string | null {
   const raw = request.cookies[name];
   if (raw === undefined) return null;
@@ -224,7 +228,7 @@ export const auth = fp<AuthOptions>(async (app, options) => {
       }
       const [sessionId] = sessionValue(request)?.split(':') ?? [];
       if (sessionId !== undefined) await options.sessions.end(sessionId);
-      reply.clearCookie(sessionCookie, { path: '/' });
+      clearSessionCookie(reply);
       return reply.redirect('/', 303);
     });
   });

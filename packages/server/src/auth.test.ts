@@ -595,7 +595,12 @@ describe('Google sign-in', () => {
     expect(res.statusCode).toBe(303);
     expect(res.headers.location).toBe('/');
     expect(res.cookies.filter((c) => c.name === sessionCookie)).toEqual([
-      expect.objectContaining({ value: '', maxAge: 0, path: '/' }),
+      expect.objectContaining({
+        value: '',
+        maxAge: 0,
+        path: '/',
+        secure: true,
+      }),
     ]);
 
     // A copy of the cookie kept from before signing out no longer works.
