@@ -203,7 +203,7 @@ export interface MindUsage {
 }
 
 // Arbitrary, but fixed: every process reserving calls must agree on it.
-const mindReservationLockKey = 0x6d696e64;
+export const mindReservationLockKey = 0x6d696e64;
 
 // $1 the player, $2 their daily calls, $3 the monthly cap in microdollars.
 const withinLimits = `
@@ -232,11 +232,15 @@ export class PgMindUsage implements MindUsage {
     limits: MindLimits,
     held: MindCall,
   ): Promise<string | undefined> {
+    // A call past a limit is refused before it waits for the lock, so players
+    // already past theirs never hold up anyone else's reservation.
+    if (!(await this.mayThink(ownerId, limits))) return undefined;
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
       // The monthly cap is shared by every player, so every reservation
-      // waits its turn; each is two indexed reads and a write.
+      // within the limits waits its turn; each is two indexed reads and a
+      // write.
       await client.query('SELECT pg_advisory_xact_lock($1)', [
         mindReservationLockKey,
       ]);

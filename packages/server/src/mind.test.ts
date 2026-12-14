@@ -19,6 +19,7 @@ import {
   defaultModel,
   maxPromptLength,
   parseReply,
+  mindReservationLockKey,
   PgMindUsage,
   requestyChatUrl,
   requestyMind,
@@ -591,6 +592,30 @@ describe.skipIf(databaseUrl === undefined)('PgMindUsage', () => {
     await usage.release(released);
     expect(await costs(pip)).toEqual([call.costMicrodollars]);
     expect(await usage.mayThink(pip, limits)).toBe(true);
+  });
+
+  it('refuses a call past a limit without waiting for the reservation lock', async () => {
+    const pip = await newPlayer();
+    for (let i = 0; i < limits.dailyCalls; i++) {
+      await usage.reserve(pip, limits, call);
+    }
+    const holder = await admin.connect();
+    try {
+      await holder.query('SELECT pg_advisory_lock($1)', [
+        mindReservationLockKey,
+      ]);
+      const waited = new Promise<never>((_resolve, reject) =>
+        setTimeout(() => reject(new Error('waited for the lock')), 2000),
+      );
+      await expect(
+        Promise.race([usage.reserve(pip, limits, call), waited]),
+      ).resolves.toBeUndefined();
+    } finally {
+      await holder.query('SELECT pg_advisory_unlock($1)', [
+        mindReservationLockKey,
+      ]);
+      holder.release();
+    }
   });
 
   it('reserves no more calls than the limit when asked at once', async () => {
