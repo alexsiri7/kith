@@ -88,12 +88,30 @@ export interface ServerOptions {
   gameDir?: string;
   /** The new client's build, served under `clientMountPath`. */
   clientDir?: string;
-  logger?: FastifyServerOptions['logger'];
+  /** Defaults to logging JSON lines to stdout. */
+  logger?: Exclude<FastifyServerOptions['logger'], true>;
+}
+
+// Fastify's own request summary logs the query string, which carries
+// Google's sign-in code and state, and the visitor's address.
+const requestSummary = (request: FastifyRequest) => ({
+  method: request.method,
+  url: request.url.replace(/\?.*/s, ''),
+});
+
+function loggerOptions(
+  logger: ServerOptions['logger'] = {},
+): NonNullable<ServerOptions['logger']> {
+  if (logger === false) return false;
+  return {
+    ...logger,
+    serializers: { ...logger.serializers, req: requestSummary },
+  };
 }
 
 export function buildServer(options: ServerOptions): FastifyInstance {
   const app = Fastify({
-    logger: options.logger ?? true,
+    logger: loggerOptions(options.logger),
     // Honour an upstream id so logs correlate across proxies.
     requestIdHeader: 'x-request-id',
     // Railway's proxy is the only hop in front of us: trust the address it
