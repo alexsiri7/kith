@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import fastifyRateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
 import Fastify, {
   type FastifyInstance,
@@ -56,6 +57,22 @@ function stampHeaders(
   return reply.header('x-request-id', request.id).headers(securityHeaders);
 }
 
+/**
+ * Requests a signed-in player may make to `/api/` a minute, across all their
+ * devices.
+ */
+export const apiRequestsPerMinute = 120;
+
+/** Requests one address may make to `/auth/` a minute. */
+export const authRequestsPerMinute = 60;
+
+function limitedGroup(request: FastifyRequest): 'api' | 'auth' | undefined {
+  const url = request.routeOptions.url ?? '';
+  if (url.startsWith('/api/')) return 'api';
+  if (url.startsWith('/auth/')) return 'auth';
+  return undefined;
+}
+
 export interface ServerOptions {
   checkDatabase: () => Promise<unknown>;
   auth: AuthOptions;
@@ -77,6 +94,9 @@ export function buildServer(options: ServerOptions): FastifyInstance {
     logger: options.logger ?? true,
     // Honour an upstream id so logs correlate across proxies.
     requestIdHeader: 'x-request-id',
+    // Railway's proxy is the only hop in front of us: trust the address it
+    // forwards, not the ones a client writes before it.
+    trustProxy: (_address: string, hop: number) => hop === 0,
     genReqId: () => randomUUID(),
     // Malformed URLs are answered before any hook runs.
     frameworkErrors: (error, request, reply) => {
@@ -87,6 +107,21 @@ export function buildServer(options: ServerOptions): FastifyInstance {
   });
   app.addHook('onRequest', async (request, reply) => {
     stampHeaders(request, reply);
+  });
+  // Its hook runs per route, after auth's: an /api/ request is counted
+  // against the signed-in player, and one without a session is refused
+  // before it counts.
+  app.register(fastifyRateLimit, {
+    timeWindow: '1 minute',
+    allowList: (request) => limitedGroup(request) === undefined,
+    keyGenerator: (request) =>
+      limitedGroup(request) === 'api'
+        ? `player:${request.userId}`
+        : `ip:${request.ip}`,
+    max: (request) =>
+      limitedGroup(request) === 'api'
+        ? apiRequestsPerMinute
+        : authRequestsPerMinute,
   });
   app.register(auth, options.auth);
   app.register(worldApi, { worlds: options.worlds });

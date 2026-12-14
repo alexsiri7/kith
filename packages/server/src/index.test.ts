@@ -3,9 +3,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
+import { sessionCookie } from './auth.js';
 import { clientMountPath } from './client-mount.js';
 import type { IdentityProvider } from './google.js';
-import { buildServer, readAppFiles, type ServerOptions } from './index.js';
+import {
+  apiRequestsPerMinute,
+  authRequestsPerMinute,
+  buildServer,
+  readAppFiles,
+  type ServerOptions,
+} from './index.js';
 import { defaultModel, type MindOptions } from './mind.js';
 import type { PrototypeWorldStore } from './prototype-worlds.js';
 
@@ -33,6 +40,8 @@ const noMind: MindOptions = {
   },
   limits: { dailyCalls: 0, monthlySpendUsd: 0 },
 };
+
+const day = 24 * 60 * 60 * 1000;
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -228,6 +237,86 @@ describe('server', () => {
     }).inject({ method: 'GET', url: clientMountPath });
     expect(res.statusCode).toBe(301);
     expect(res.headers.location).toBe(`${clientMountPath}/`);
+  });
+
+  describe('rate limits', () => {
+    async function signedIn(): Promise<FastifyInstance> {
+      const server = build({
+        auth: {
+          appOrigin: 'https://kith.example',
+          sessionSecret: 's'.repeat(32),
+          google: unusedGoogle,
+          users: { signIn: () => Promise.reject(new Error('no users here')) },
+          // Each session id names its player.
+          sessions: {
+            start: () => Promise.reject(new Error('no sessions here')),
+            find: async (id) => ({ userId: id, expiresAt: Infinity }),
+            end: () => Promise.reject(new Error('no sessions here')),
+          },
+        },
+        worlds: {
+          ...noWorlds,
+          load: async () => ({ state: null, version: 0 }),
+        },
+      });
+      await server.ready();
+      return server;
+    }
+
+    function loadWorld(server: FastifyInstance, userId: string) {
+      return server.inject({
+        method: 'GET',
+        url: '/api/world',
+        cookies: {
+          [sessionCookie]: server.signCookie(`${userId}:${Date.now() + day}`),
+        },
+      });
+    }
+
+    it("limits each player's /api/ requests, not other players'", async () => {
+      const server = await signedIn();
+      for (let i = 0; i < apiRequestsPerMinute; i++) {
+        expect((await loadWorld(server, 'pip')).statusCode).toBe(404);
+      }
+      const refused = await loadWorld(server, 'pip');
+      expect(refused.statusCode).toBe(429);
+      expect(refused.headers).toHaveProperty('retry-after');
+      expect((await loadWorld(server, 'tam')).statusCode).toBe(404);
+    });
+
+    it("limits /auth/ by the address Railway's proxy forwards", async () => {
+      const server = await signedIn();
+      const signIn = (forwardedFor: string) =>
+        server.inject({
+          method: 'GET',
+          url: '/auth/google',
+          remoteAddress: '10.0.0.1',
+          headers: { 'x-forwarded-for': forwardedFor },
+        });
+      for (let i = 0; i < authRequestsPerMinute; i++) {
+        expect((await signIn(`192.0.2.${i}, 203.0.113.7`)).statusCode).toBe(
+          302,
+        );
+      }
+      expect((await signIn('192.0.2.255, 203.0.113.7')).statusCode).toBe(429);
+      expect((await signIn('198.51.100.9')).statusCode).toBe(302);
+    });
+
+    it("never limits health checks or the game's files", async () => {
+      const server = build({
+        gameDir: await staticDir({
+          'welcome.html': '<p>kith-welcome</p>',
+          'app-files.json': '[]',
+        }),
+      });
+      for (let i = 0; i <= apiRequestsPerMinute; i++) {
+        for (const url of ['/healthz', '/readyz', '/']) {
+          expect((await server.inject({ method: 'GET', url })).statusCode).toBe(
+            200,
+          );
+        }
+      }
+    });
   });
 
   it('serves no files without builds', async () => {
