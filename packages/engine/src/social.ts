@@ -9,6 +9,7 @@ import {
 import type { GameEvent } from './event.js';
 import { freeId } from './interact.js';
 import { addLevels } from './brain.js';
+import { clamp } from './clamp.js';
 import {
   nameOf,
   speak,
@@ -241,8 +242,6 @@ interface Member {
   readonly social: Social;
   readonly name: string;
 }
-
-const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 
 /** Unchecked, for speed: states are validated when entities are created. */
 function memberOf(

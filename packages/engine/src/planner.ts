@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Effect, KnownContent, Predicate } from './affordance.js';
 import { adjustOpinion, fears, urge } from './brain.js';
+import { clamp } from './clamp.js';
 import {
   formatIssues,
   type Category,
@@ -263,9 +264,6 @@ interface Ward {
   readonly def: MindDef;
   readonly name: string;
 }
-
-const clamp = (v: number, lo: number, hi: number) =>
-  Math.min(hi, Math.max(lo, v));
 
 const between = (r: number, [min, max]: readonly [number, number]) =>
   min + r * (max - min);

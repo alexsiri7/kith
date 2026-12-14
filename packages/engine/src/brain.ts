@@ -1,4 +1,5 @@
 import { aurasReaching } from './aura.js';
+import { clamp } from './clamp.js';
 import type { Wish } from './command.js';
 import type { Category, Entity, EntityType, TypeId, VerbId } from './entity.js';
 import type { GameEvent } from './event.js';
@@ -60,8 +61,6 @@ export interface Option {
   readonly x: number;
   readonly score: number;
 }
-
-const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

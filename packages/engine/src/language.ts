@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { clamp } from './clamp.js';
 import type { EntityType, MeaningId, NeedId, VerbId } from './entity.js';
 import { formatIssues } from './entity.js';
 import type { GameEvent } from './event.js';
@@ -212,8 +213,6 @@ interface Speaker {
   readonly lang: Language;
   readonly name: string;
 }
-
-const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 
 const KIN = 'kin:';
 const kinOf = (id: EntityId): MeaningId => `${KIN}${id}`;
