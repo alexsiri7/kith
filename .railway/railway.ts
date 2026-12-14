@@ -32,6 +32,8 @@ export default defineRailway(() => {
       DATABASE_URL: preserve(),
       LLM_API_KEY: preserve(),
       SESSION_SECRET: preserve(),
+      // Empty except while rotating SESSION_SECRET: docs/operations.md.
+      PREVIOUS_SESSION_SECRET: preserve(),
       SENTRY_DSN: preserve(),
       GOOGLE_CLIENT_ID: preserve(),
       GOOGLE_CLIENT_SECRET: preserve(),

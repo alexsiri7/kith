@@ -17,12 +17,20 @@ declare module 'fastify' {
 export interface AuthOptions {
   appOrigin: string;
   sessionSecret: string;
+  /** Also accepted when verifying cookies, while rotating SESSION_SECRET. */
+  previousSessionSecret?: string | undefined;
   google: IdentityProvider;
   users: UserStore;
   sessions: SessionStore;
 }
 
-export const sessionCookie = 'kith_session';
+// Browsers refuse a __Host- cookie unless it is Secure, Path=/ and has no
+// Domain, so a sibling subdomain can neither plant nor shadow it.
+export const sessionCookie = '__Host-kith_session';
+// The name before the prefix, still read so existing sessions move over on
+// their next request. Every such cookie is at most 90 days idle, so this can
+// go 90 days after the rename ships.
+const legacySessionCookie = 'kith_session';
 export const sessionMaxAgeSeconds = 90 * 24 * 60 * 60;
 /** How long a session lasts from sign-in; using it never extends this. */
 export const sessionLifetimeSeconds = 365 * 24 * 60 * 60;
@@ -63,14 +71,19 @@ function unsigned(request: FastifyRequest, name: string): string | null {
   return valid ? value : null;
 }
 
+function sessionValue(request: FastifyRequest): string | null {
+  return (
+    unsigned(request, sessionCookie) ?? unsigned(request, legacySessionCookie)
+  );
+}
+
 // The idle expiry is inside the signed value because a client can keep
 // sending a cookie past its Max-Age.
 async function currentSession(
   request: FastifyRequest,
   sessions: SessionStore,
 ): Promise<(Session & { id: string }) | null> {
-  const [id, idleExpiresAt] =
-    unsigned(request, sessionCookie)?.split(':') ?? [];
+  const [id, idleExpiresAt] = sessionValue(request)?.split(':') ?? [];
   if (id === undefined || !(Number(idleExpiresAt) > Date.now())) return null;
   const session = await sessions.find(id);
   if (session === null || !(session.expiresAt > Date.now())) return null;
@@ -98,13 +111,23 @@ function pkceChallenge(verifier: string): string {
  */
 export const auth = fp<AuthOptions>(async (app, options) => {
   const redirectUri = `${options.appOrigin}${callbackPath}`;
-  await app.register(fastifyCookie, { secret: options.sessionSecret });
+  // Signs with the first secret and verifies with either; onRequest's renewal
+  // then re-signs every cookie it accepts with SESSION_SECRET.
+  await app.register(fastifyCookie, {
+    secret:
+      options.previousSessionSecret === undefined
+        ? options.sessionSecret
+        : [options.sessionSecret, options.previousSessionSecret],
+  });
   app.decorateRequest('userId', null);
 
   app.addHook('onRequest', async (request, reply) => {
     const session = await currentSession(request, options.sessions);
     request.userId = session?.userId ?? null;
     if (session !== null) issueSession(reply, session.id, session.expiresAt);
+    if (request.cookies[legacySessionCookie] !== undefined) {
+      reply.clearCookie(legacySessionCookie, { path: '/' });
+    }
 
     if (request.routeOptions.url?.startsWith('/api/')) {
       if (request.userId === null) {
@@ -199,7 +222,7 @@ export const auth = fp<AuthOptions>(async (app, options) => {
       if (!isSameOrigin(request, options.appOrigin)) {
         return reply.code(403).send({ error: 'Cross-origin request refused' });
       }
-      const [sessionId] = unsigned(request, sessionCookie)?.split(':') ?? [];
+      const [sessionId] = sessionValue(request)?.split(':') ?? [];
       if (sessionId !== undefined) await options.sessions.end(sessionId);
       reply.clearCookie(sessionCookie, { path: '/' });
       return reply.redirect('/', 303);

@@ -137,7 +137,32 @@ describe('Google sign-in', () => {
   let app: FastifyInstance;
   let google: ReturnType<typeof fakeGoogle>;
   let users: MemoryUserStore;
+  let sessions: MemorySessionStore;
   let gameDir: string;
+
+  function serverWith(secrets: {
+    sessionSecret: string;
+    previousSessionSecret?: string;
+  }): FastifyInstance {
+    const server = buildServer({
+      checkDatabase: async () => undefined,
+      logger: false,
+      gameDir,
+      auth: {
+        appOrigin,
+        ...secrets,
+        google: google.provider,
+        users,
+        sessions,
+      },
+      worlds: noWorlds,
+      accounts: noAccounts,
+      mind: noMind,
+    });
+    server.get('/api/probe', (request) => ({ userId: request.userId }));
+    server.post('/api/probe', (request) => ({ userId: request.userId }));
+    return server;
+  }
 
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -148,23 +173,8 @@ describe('Google sign-in', () => {
     await writeFile(join(gameDir, 'app-files.json'), '[]');
     google = fakeGoogle();
     users = new MemoryUserStore();
-    app = buildServer({
-      checkDatabase: async () => undefined,
-      logger: false,
-      gameDir,
-      auth: {
-        appOrigin,
-        sessionSecret: 's'.repeat(32),
-        google: google.provider,
-        users,
-        sessions: new MemorySessionStore(),
-      },
-      worlds: noWorlds,
-      accounts: noAccounts,
-      mind: noMind,
-    });
-    app.get('/api/probe', (request) => ({ userId: request.userId }));
-    app.post('/api/probe', (request) => ({ userId: request.userId }));
+    sessions = new MemorySessionStore();
+    app = serverWith({ sessionSecret: 's'.repeat(32) });
   });
 
   afterEach(async () => {
@@ -439,6 +449,93 @@ describe('Google sign-in', () => {
       cookies: withSession(forged),
     });
     expect(res.statusCode).toBe(401);
+  });
+
+  it('moves a kith_session cookie to the new name without signing out', async () => {
+    const session = await signIn();
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/probe',
+      cookies: { kith_session: session },
+    });
+    expect(res.json()).toEqual({ userId: 'user-1' });
+    expect(cookieFrom(res, 'kith_session')).toMatchObject({
+      value: '',
+      maxAge: 0,
+      path: '/',
+    });
+
+    const moved = await app.inject({
+      method: 'GET',
+      url: '/api/probe',
+      cookies: withSession(cookieFrom(res, sessionCookie)!.value),
+    });
+    expect(moved.json()).toEqual({ userId: 'user-1' });
+  });
+
+  it('signs out a player still holding a kith_session cookie', async () => {
+    const session = await signIn();
+    const res = await app.inject({
+      method: 'POST',
+      url: '/auth/sign-out',
+      cookies: { kith_session: session },
+      headers: { origin: appOrigin },
+    });
+    expect(cookieFrom(res, sessionCookie)).toMatchObject({ maxAge: 0 });
+    expect(cookieFrom(res, 'kith_session')).toMatchObject({ maxAge: 0 });
+
+    const copy = await app.inject({
+      method: 'GET',
+      url: '/api/probe',
+      cookies: { kith_session: session },
+    });
+    expect(copy.statusCode).toBe(401);
+  });
+
+  describe('while rotating SESSION_SECRET', () => {
+    const newSecret = 'n'.repeat(32);
+    let rotated: FastifyInstance;
+    let onlyNew: FastifyInstance;
+
+    beforeEach(() => {
+      rotated = serverWith({
+        sessionSecret: newSecret,
+        previousSessionSecret: 's'.repeat(32),
+      });
+      onlyNew = serverWith({ sessionSecret: newSecret });
+    });
+
+    afterEach(async () => {
+      await rotated.close();
+      await onlyNew.close();
+    });
+
+    it('accepts a cookie signed with PREVIOUS_SESSION_SECRET and re-signs it', async () => {
+      const session = await signIn();
+      const res = await rotated.inject({
+        method: 'GET',
+        url: '/api/probe',
+        cookies: withSession(session),
+      });
+      expect(res.json()).toEqual({ userId: 'user-1' });
+
+      const resigned = await onlyNew.inject({
+        method: 'GET',
+        url: '/api/probe',
+        cookies: withSession(cookieFrom(res, sessionCookie)!.value),
+      });
+      expect(resigned.json()).toEqual({ userId: 'user-1' });
+    });
+
+    it('signs out a cookie whose secret was rotated out', async () => {
+      const session = await signIn();
+      const res = await onlyNew.inject({
+        method: 'GET',
+        url: '/api/probe',
+        cookies: withSession(session),
+      });
+      expect(res.statusCode).toBe(401);
+    });
   });
 
   for (const method of ['GET', 'POST'] as const) {

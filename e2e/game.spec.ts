@@ -185,7 +185,7 @@ for (const viewport of viewports) {
       await expect(page.locator('#intro')).toBeVisible();
       await expect(page).toHaveURL('/');
       const session = (await context.cookies()).find(
-        (cookie) => cookie.name === 'kith_session',
+        (cookie) => cookie.name === '__Host-kith_session',
       );
       expect(session).toMatchObject({
         httpOnly: true,
@@ -224,7 +224,7 @@ for (const viewport of viewports) {
       expect(await cache()).toEqual([null, null]);
       expect(
         (await context.cookies()).some(
-          (cookie) => cookie.name === 'kith_session',
+          (cookie) => cookie.name === '__Host-kith_session',
         ),
       ).toBe(false);
     });
@@ -542,7 +542,9 @@ test("downloads the player's data and deletes their account", async ({
     ]),
   ).toEqual([null, null]);
   expect(
-    (await context.cookies()).some((cookie) => cookie.name === 'kith_session'),
+    (await context.cookies()).some(
+      (cookie) => cookie.name === '__Host-kith_session',
+    ),
   ).toBe(false);
 });
 
