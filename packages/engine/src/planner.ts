@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Effect, KnownContent, Predicate } from './affordance.js';
 import { adjustOpinion, fears, urge } from './brain.js';
+import { clamp } from './clamp.js';
 import {
   formatIssues,
   type Category,
@@ -15,11 +16,16 @@ import { nameOf, teach, tell } from './language.js';
 import type { Levels, Mind, MindDef } from './mind.js';
 import type { Registry } from './registry.js';
 import type { Bond } from './relationship.js';
-import { nextFloat } from './rng.js';
 import { adjustBond } from './social.js';
 import type { Presence, StepResult } from './step.js';
 import { weatherAt } from './weather.js';
-import { spendCoins, withEntity, type EntityId, type World } from './world.js';
+import {
+  rollBehaviour,
+  spendCoins,
+  withEntity,
+  type EntityId,
+  type World,
+} from './world.js';
 import { crossings, sideOf, zonesOf, type Zone } from './zone.js';
 
 /**
@@ -264,9 +270,6 @@ interface Ward {
   readonly name: string;
 }
 
-const clamp = (v: number, lo: number, hi: number) =>
-  Math.min(hi, Math.max(lo, v));
-
 const between = (r: number, [min, max]: readonly [number, number]) =>
   min + r * (max - min);
 
@@ -297,14 +300,6 @@ function withPlanner(
   const entity = world.entities[self.id]!;
   const state = { ...(entity.state as Planner), ...change };
   return withEntity(world, { ...entity, ...(x !== undefined && { x }), state });
-}
-
-function roll(world: World): [number, World] {
-  const draw = nextFloat(world.rng.behaviour);
-  return [
-    draw.value,
-    { ...world, rng: { ...world.rng, behaviour: draw.state } },
-  ];
 }
 
 /** What it sees this step: the hazard zones, and those it looks after. */
@@ -810,7 +805,7 @@ function name(
   );
   if (ward === undefined) return world;
   let r: number;
-  [r, world] = roll(world);
+  [r, world] = rollBehaviour(world);
   world = withPlanner(world, self, {
     nextName: now + between(r, def.naming.every),
   });
@@ -835,7 +830,7 @@ function name(
     const player = world.player.name;
     let callsPlayer = false;
     if (presence.watching && player !== '') {
-      [r, world] = roll(world);
+      [r, world] = rollBehaviour(world);
       callsPlayer = r < def.naming.player;
     }
     if (callsPlayer) {
@@ -977,11 +972,11 @@ function walk(
     tx = planner.tx ?? x;
     if (now > planner.idleUntil) {
       let r: number;
-      [r, world] = roll(world);
+      [r, world] = rollBehaviour(world);
       const [min, max] = def.movement.bounds;
       const potter = clamp(planner.dock + (r - 0.5) * def.idle.range, min, max);
       tx = reaches(zones, x, potter) ? potter : x;
-      [r, world] = roll(world);
+      [r, world] = rollBehaviour(world);
       pottering = { tx, idleUntil: now + between(r, def.idle.ms) };
     }
   }

@@ -363,56 +363,48 @@ const pokeHive: AffordanceDef = {
 
 // What a player's tap does to the hive, the squirrel and the cactus, as in
 // the prototype.
-const tapHive: AffordanceDef = {
+const tap = (outcomes: OutcomeDef[]): AffordanceDef => ({
   verb: 'use',
   actors: ['player'],
   approach: 'touch',
-  outcomes: [
-    {
-      effects: [{ kind: 'incState', field: 'anger', by: 0.5, range: [0, 1] }],
-      valence: 0,
-    },
-    {
-      chance: { if: { gt: [{ state: 'honey' }, 0] }, then: 1, else: 0 },
-      effects: [
-        { kind: 'incState', field: 'honey', by: -1, range: [0, 2] },
-        {
-          kind: 'spawn',
-          type: 'honey',
-          offsets: [40],
-          computed: { born: 'now' },
-        },
-      ],
-      valence: 0,
-    },
-  ],
-};
+  outcomes,
+});
+
+const tapHive: AffordanceDef = tap([
+  {
+    effects: [{ kind: 'incState', field: 'anger', by: 0.5, range: [0, 1] }],
+    valence: 0,
+  },
+  {
+    chance: { if: { gt: [{ state: 'honey' }, 0] }, then: 1, else: 0 },
+    effects: [
+      { kind: 'incState', field: 'honey', by: -1, range: [0, 2] },
+      {
+        kind: 'spawn',
+        type: 'honey',
+        offsets: [40],
+        computed: { born: 'now' },
+      },
+    ],
+    valence: 0,
+  },
+]);
 
 // It dashes up the tree.
-const tapSquirrel: AffordanceDef = {
-  verb: 'use',
-  actors: ['player'],
-  approach: 'touch',
-  outcomes: [
-    {
-      effects: [
-        {
-          kind: 'setState',
-          field: 'hiddenUntil',
-          value: { sum: ['now', 20_000 * REAL] },
-        },
-      ],
-      valence: 0,
-    },
-  ],
-};
+const tapSquirrel: AffordanceDef = tap([
+  {
+    effects: [
+      {
+        kind: 'setState',
+        field: 'hiddenUntil',
+        value: { sum: ['now', 20_000 * REAL] },
+      },
+    ],
+    valence: 0,
+  },
+]);
 
-const tapCactus: AffordanceDef = {
-  verb: 'use',
-  actors: ['player'],
-  approach: 'touch',
-  outcomes: [{ effects: [], valence: 0 }],
-};
+const tapCactus: AffordanceDef = tap([{ effects: [], valence: 0 }]);
 
 const pokeCactus: AffordanceDef = {
   verb: 'poke',

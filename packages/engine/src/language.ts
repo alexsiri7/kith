@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { clamp } from './clamp.js';
 import type { EntityType, MeaningId, NeedId, VerbId } from './entity.js';
 import { formatIssues } from './entity.js';
 import type { GameEvent } from './event.js';
@@ -11,10 +12,15 @@ import {
 } from './mind.js';
 import type { Registry } from './registry.js';
 import { socialState } from './relationship.js';
-import { nextFloat } from './rng.js';
 import type { Presence, StepResult } from './step.js';
 import type { Target } from './target.js';
-import { addCoins, addMoment, type EntityId, type World } from './world.js';
+import {
+  addCoins,
+  addMoment,
+  rollBehaviour,
+  type EntityId,
+  type World,
+} from './world.js';
 
 const HOUR_MS = 3_600_000;
 
@@ -213,8 +219,6 @@ interface Speaker {
   readonly name: string;
 }
 
-const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
-
 const KIN = 'kin:';
 const kinOf = (id: EntityId): MeaningId => `${KIN}${id}`;
 const kinId = (meaning: MeaningId): EntityId | null =>
@@ -287,14 +291,6 @@ function withSpeaker(
     ...world,
     entities: { ...world.entities, [speaker.id]: { ...entity, state } },
   };
-}
-
-function roll(world: World): [number, World] {
-  const draw = nextFloat(world.rng.behaviour);
-  return [
-    draw.value,
-    { ...world, rng: { ...world.rng, behaviour: draw.state } },
-  ];
 }
 
 function dominantAbove(needs: Levels, above: number): NeedId | null {
@@ -412,16 +408,16 @@ function babble(world: World, kith: Speaker): [string, World] {
   const { words, repeat, exclaim } = kith.def.speech.babble;
   const { syllables } = kith.lang;
   let r: number;
-  [r, world] = roll(world);
+  [r, world] = rollBehaviour(world);
   const n = words[0] + Math.floor(r * (words[1] - words[0] + 1));
   const said: string[] = [];
   for (let i = 0; i < n; i++) {
-    [r, world] = roll(world);
+    [r, world] = rollBehaviour(world);
     const syllable = syllables[Math.floor(r * syllables.length)]!;
-    [r, world] = roll(world);
+    [r, world] = rollBehaviour(world);
     said.push(syllable.repeat(r < repeat ? 2 : 1));
   }
-  [r, world] = roll(world);
+  [r, world] = rollBehaviour(world);
   return [said.join(' ') + (r < exclaim ? '!' : ''), world];
 }
 
@@ -506,7 +502,7 @@ export function obey(
   let obeyed = p >= 1;
   if (p > 0 && p < 1) {
     let r: number;
-    [r, world] = roll(world);
+    [r, world] = rollBehaviour(world);
     obeyed = r < p;
   }
   const events: GameEvent[] = [{ type: 'understood', actor: id, verb, obeyed }];
@@ -894,9 +890,9 @@ function thoughts(
   const options = [...new Set(candidates)];
   if (options.length === 0) return [words, world];
   let r: number;
-  [r, world] = roll(world);
+  [r, world] = rollBehaviour(world);
   if (r >= chatter.mention) return [words, world];
-  [r, world] = roll(world);
+  [r, world] = rollBehaviour(world);
   return [[options[Math.floor(r * options.length)]!], world];
 }
 
@@ -914,14 +910,14 @@ function chatter(
   const { chatter: c, speech } = kith.def;
   const now = world.clock.simTime;
   let r: number;
-  [r, world] = roll(world);
+  [r, world] = rollBehaviour(world);
   world = withSpeaker(world, kith, {
     nextChatter: now + c.every[0] + r * (c.every[1] - c.every[0]),
   });
   let words: string[];
   [words, world] = thoughts(world, registry, kith, presence);
   if (words.length === 0 && kith.mind.stage !== 'baby') {
-    [r, world] = roll(world);
+    [r, world] = rollBehaviour(world);
     if (r < c.quiet) return world;
   }
   words = words.slice(
