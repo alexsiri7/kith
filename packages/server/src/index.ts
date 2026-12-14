@@ -34,10 +34,12 @@ export function readAppFiles(gameDir: string): string[] {
 }
 
 /**
- * Sent on every response except those written before a request exists: Fastify's
- * own 503 while it closes, and the 400/408/431 its client-error handler writes
- * straight to the socket for a request Node cannot parse. The policy leaves
- * scripts and styles unrestricted: the game's pages still run inline scripts.
+ * Sent on every response Fastify builds a reply for. Replies written before
+ * that — Fastify's own 503 while it closes, and the errors Node or
+ * Fastify write straight to the socket for a request they refuse to route
+ * (unparseable, oversized, missing Host, unknown Expect, timed out) — go
+ * without; no page is served that way. The policy leaves scripts and styles
+ * unrestricted: the game's pages still run inline scripts.
  */
 const securityHeaders = {
   'strict-transport-security': 'max-age=31536000; includeSubDomains',
