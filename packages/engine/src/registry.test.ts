@@ -413,4 +413,150 @@ describe('createRegistry', () => {
     );
     expect(create(['kith'])).not.toThrow();
   });
+
+  it('reports aura problems', () => {
+    const create = () =>
+      createRegistry({
+        types: [
+          {
+            ...ball,
+            state: z.object({ on: z.number().default(0) }),
+            aura: {
+              within: -1,
+              when: { is: 'on' },
+              drift: { hunger: -1 },
+              exposure: { chill: -0.5 },
+              relief: { thirst: 1 },
+            },
+          },
+        ],
+        needs: ['hunger'],
+        meanings: [],
+        verbs: ['kick'],
+      });
+    for (const problem of [
+      'type "ball" aura reaches a negative distance',
+      'type "ball" aura changes unknown need "chill"',
+      'type "ball" aura changes unknown need "thirst"',
+      'type "ball" aura scales a drift by a negative factor',
+      'type "ball" aura scales an exposure by a negative factor',
+      'type "ball" aura uses state field "on" as a boolean, but it is a number',
+    ]) {
+      expect(create).toThrow(problem);
+    }
+    expect(create).not.toThrow('unknown need "hunger"');
+  });
+
+  it('reports what an affordance brings', () => {
+    const create = () =>
+      createRegistry({
+        types: [
+          {
+            ...ball,
+            affordances: [{ ...kick, brings: { types: ['kite'], within: -1 } }],
+          },
+        ],
+        needs: [],
+        meanings: [],
+        verbs: ['kick'],
+      });
+    for (const problem of [
+      'type "ball" kick brings unknown type "kite"',
+      'type "ball" kick brings from a negative distance',
+    ]) {
+      expect(create).toThrow(problem);
+    }
+  });
+
+  it('reports a payout that is negative or not a number', () => {
+    const create = () =>
+      createRegistry({
+        types: [
+          {
+            ...ball,
+            affordances: [
+              {
+                ...kick,
+                outcomes: [
+                  {
+                    valence: 0,
+                    effects: [{ kind: 'coins', coins: -1 }],
+                  },
+                ],
+              },
+              {
+                ...kick,
+                verb: 'poke',
+                outcomes: [
+                  {
+                    valence: 0,
+                    effects: [{ kind: 'coins', coins: Number.NaN }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+        needs: [],
+        meanings: [],
+        verbs: ['kick', 'poke'],
+      });
+    for (const problem of [
+      'kick pays a negative or invalid -1 coins',
+      'poke pays a negative or invalid NaN coins',
+    ]) {
+      expect(create).toThrow(problem);
+    }
+  });
+
+  it('checks linked subjects, string fields and counted types', () => {
+    const create = () =>
+      createRegistry({
+        types: [
+          {
+            ...ball,
+            state: z.object({
+              river: z.number().default(0),
+              mood: z.number().default(0),
+            }),
+            affordances: [
+              {
+                ...kick,
+                available: {
+                  all: [
+                    { state: 'mood', oneOf: ['calm'] },
+                    { gt: [{ count: ['frog'] }, 0] },
+                  ],
+                },
+                outcomes: [
+                  {
+                    valence: 0,
+                    effects: [
+                      {
+                        kind: 'setState',
+                        field: 'bridge',
+                        of: { linked: 'river' },
+                        value: { test: { gt: [{ count: ['toad'] }, 1] } },
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+        needs: [],
+        meanings: [],
+        verbs: ['kick'],
+      });
+    for (const problem of [
+      'kick uses state field "river" as a string, but it is a number',
+      'kick uses state field "mood" as a string, but it is a number',
+      'kick counts unknown type "frog"',
+      'kick counts unknown type "toad',
+    ]) {
+      expect(create).toThrow(problem);
+    }
+    expect(create).not.toThrow('unknown state field "bridge"');
+  });
 });
