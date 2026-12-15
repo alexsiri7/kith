@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from './config.js';
-import { defaultModel } from './mind.js';
+import { defaultModel } from './mind-pricing.js';
 
 const sessionSecret = 's'.repeat(32);
 const validEnv = {
@@ -149,7 +149,7 @@ describe('loadConfig', () => {
   ]) {
     it(`rejects LLM_MODEL ${JSON.stringify(model)}, which has no list price`, () => {
       expect(problemsFor({ ...validEnv, LLM_MODEL: model })).toContain(
-        `LLM_MODEL must be a Requesty model with a list price in mind.ts, like ${defaultModel}, got "${model}"`,
+        `LLM_MODEL must be a Requesty model with a list price in mind-pricing.ts, like ${defaultModel}, got "${model}"`,
       );
     });
   }

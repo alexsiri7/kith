@@ -14,7 +14,8 @@ import {
   readAppFiles,
   type ServerOptions,
 } from './index.js';
-import { defaultModel, type MindOptions } from './mind.js';
+import { defaultModel } from './mind-pricing.js';
+import type { MindOptions } from './mind-service.js';
 import type { PrototypeWorldStore } from './prototype-worlds.js';
 
 const unusedGoogle: IdentityProvider = {

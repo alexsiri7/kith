@@ -7,7 +7,8 @@ import { PgAccountStore } from './accounts.js';
 import { sessionCookie } from './auth.js';
 import { buildServer } from './index.js';
 import { migrateDatabase } from './migrations.js';
-import { defaultModel, type MindOptions } from './mind.js';
+import { defaultModel } from './mind-pricing.js';
+import type { MindOptions } from './mind-service.js';
 import {
   PgPrototypeWorldStore,
   type PrototypeState,
