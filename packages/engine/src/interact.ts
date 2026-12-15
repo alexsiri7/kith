@@ -15,6 +15,7 @@ import {
   type Entity,
   type VerbId,
 } from './entity.js';
+import { isRecord, setDown } from './entity-state.js';
 import type { GameEvent } from './event.js';
 import { lexiconOf, listens, teach } from './language.js';
 import { launch } from './motion.js';
@@ -58,17 +59,11 @@ export type InteractionResult =
       readonly valence: number;
     };
 
-type State = Readonly<Record<string, unknown>>;
-
 const ACTOR_KINDS: Partial<Record<Category, ActorKind>> = {
   kith: 'kith',
   robot: 'robot',
   critter: 'critter',
 };
-
-function isRecord(value: unknown): value is State {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function clamp(value: number, min = 0, max = 1): number {
   return Math.min(max, Math.max(min, value));
@@ -80,7 +75,7 @@ function entityOf(world: World, id: EntityId): Entity {
   return entity;
 }
 
-function stateOf(entity: Entity): State {
+function stateOf(entity: Entity): Readonly<Record<string, unknown>> {
   if (!isRecord(entity.state)) {
     throw new Error(`${entity.type} ${entity.id} has no state fields`);
   }
@@ -399,11 +394,7 @@ function applyEffect(
       return { ...world, entities: Object.fromEntries(entities) };
     }
     case 'carry': {
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { carriedBy, heldByPlayer, ...entity } = entityOf(
-        world,
-        resolve(world, ctx, effect.of),
-      );
+      const entity = setDown(entityOf(world, resolve(world, ctx, effect.of)));
       const holder = actorId(ctx);
       return withEntity(
         world,

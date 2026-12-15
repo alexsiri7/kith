@@ -1,4 +1,5 @@
 import type { Entity, EntityType } from './entity.js';
+import { setDown, withValidState } from './entity-state.js';
 import type { Registry } from './registry.js';
 import { clearCentre } from './shop.js';
 import { withEntity, type EntityId, type World } from './world.js';
@@ -12,24 +13,6 @@ function draggable(
   const type = entity && registry.types.get(entity.type);
   if (entity === undefined || type?.body.draggable !== true) return null;
   return { entity, type };
-}
-
-function withState(
-  entity: Entity,
-  type: EntityType,
-  changes: Readonly<Record<string, number>>,
-  what: string,
-): unknown {
-  const parsed = type.state.safeParse({
-    ...(entity.state as object),
-    ...changes,
-  });
-  if (!parsed.success) {
-    throw new Error(
-      `${what} left ${entity.type} ${entity.id} invalid: ${parsed.error.message}`,
-    );
-  }
-  return parsed.data;
 }
 
 /**
@@ -48,13 +31,16 @@ export function dragTo(
   if (found === null) return world;
   const { entity, type } = found;
   if (type.body.carryable !== true) return withEntity(world, { ...entity, x });
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { carriedBy, ...loose } = entity;
   const state =
     type.body.motion === undefined
       ? entity.state
-      : withState(entity, type, { vx: 0, h: 0, vh: 0 }, 'Drag');
-  return withEntity(world, { ...loose, x, heldByPlayer: true, state });
+      : withValidState(entity, type, { vx: 0, h: 0, vh: 0 }, 'Drag');
+  return withEntity(world, {
+    ...setDown(entity),
+    x,
+    heldByPlayer: true,
+    state,
+  });
 }
 
 /**
@@ -86,12 +72,12 @@ export function placeAt(
   }
   if (entity.heldByPlayer !== true) return world;
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { heldByPlayer, y, ...loose } = entity;
+  const { y, ...loose } = setDown(entity);
   const mark = type.body.byHand;
   const state =
     mark === undefined
       ? entity.state
-      : withState(
+      : withValidState(
           entity,
           type,
           { [mark.field]: world.clock.simTime + mark.ms },

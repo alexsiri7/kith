@@ -10,6 +10,14 @@ import {
   type TypeId,
   type VerbId,
 } from './entity.js';
+import {
+  anyAbove,
+  between,
+  isLoose,
+  setDown,
+  stepToward,
+  withFields,
+} from './entity-state.js';
 import type { GameEvent } from './event.js';
 import { affect, checkInteraction, interact, test } from './interact.js';
 import { nameOf, teach, tell } from './language.js';
@@ -270,19 +278,6 @@ interface Ward {
   readonly name: string;
 }
 
-const between = (r: number, [min, max]: readonly [number, number]) =>
-  min + r * (max - min);
-
-function anyAbove(needs: Levels, levels: Levels): boolean {
-  for (const need in levels) {
-    if ((needs[need] ?? 0) > levels[need]!) return true;
-  }
-  return false;
-}
-
-const loose = (entity: Entity) =>
-  entity.carriedBy === undefined && entity.heldByPlayer !== true;
-
 const reaches = (zones: readonly Zone[], from: number, to: number) =>
   crossings(zones, from, to).length === 0;
 
@@ -291,16 +286,12 @@ function plannerOf(world: World, self: Self): Planner {
   return world.entities[self.id]!.state as Planner;
 }
 
-function withPlanner(
+const withPlanner = (
   world: World,
   self: Self,
   change: Partial<Planner>,
   x?: number,
-): World {
-  const entity = world.entities[self.id]!;
-  const state = { ...(entity.state as Planner), ...change };
-  return withEntity(world, { ...entity, ...(x !== undefined && { x }), state });
-}
+): World => withFields(world, self.id, change, x);
 
 /** What it sees this step: the hazard zones, and those it looks after. */
 interface Scene {
@@ -383,7 +374,7 @@ function foodNear(world: World, self: Self, ward: Ward): boolean {
   return Object.values(world.entities).some(
     (item) =>
       item.type === buy.spawn.type &&
-      loose(item) &&
+      isLoose(item) &&
       Math.abs(item.x - ward.x) < nearby.within &&
       test(world, { actor: actor(self), target: item.id }, nearby.fresh),
   );
@@ -399,7 +390,7 @@ function freeFood(
   const verb = self.def.feed.verb;
   return Object.values(world.entities).some(
     (food) =>
-      loose(food) &&
+      isLoose(food) &&
       (ward.mind.opinions[food.type] ?? 0) >= ward.def.attention.avoidBelow &&
       reaches(zones, ward.x, food.x) &&
       checkInteraction(world, self.registry, {
@@ -637,11 +628,7 @@ function whereTo(
 function drop(world: World, self: Self): World {
   const { task } = plannerOf(world, self);
   const item = task?.kind === 'feed' ? world.entities[task.item] : undefined;
-  if (item !== undefined) {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { carriedBy, ...put } = item;
-    world = withEntity(world, put);
-  }
+  if (item?.carriedBy === self.id) world = withEntity(world, setDown(item));
   return withPlanner(world, self, { task: null });
 }
 
@@ -741,12 +728,13 @@ function arrive(
     case 'feed': {
       const ward = world.entities[task.kith]!;
       const [min, max] = def.movement.bounds;
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { carriedBy, ...item } = world.entities[task.item]!;
-      world = withEntity(world, {
-        ...item,
-        x: clamp(ward.x + def.feed.drop, min, max),
-      });
+      world = withEntity(
+        world,
+        setDown(
+          world.entities[task.item]!,
+          clamp(ward.x + def.feed.drop, min, max),
+        ),
+      );
       said(self, def.say.food, events);
       world = teachWord(
         world,
@@ -981,8 +969,7 @@ function walk(
     }
   }
   const speed = task === null ? def.movement.idle : def.movement.busy;
-  const nx =
-    x + Math.sign(tx - x) * Math.min(Math.abs(tx - x), (speed * dtMs) / 1000);
+  const nx = stepToward(x, tx, speed, dtMs);
   const moves = nx !== x && reaches(zones, x, nx);
   if (moves || 'tx' in pottering) {
     world = withPlanner(world, self, pottering, moves ? nx : undefined);

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { clamp } from './clamp.js';
 import type { EntityType, MeaningId, NeedId, VerbId } from './entity.js';
 import { formatIssues } from './entity.js';
+import { withFields } from './entity-state.js';
 import type { GameEvent } from './event.js';
 import {
   ACTIVITIES,
@@ -276,22 +277,11 @@ function listenersNear(
     );
 }
 
-/** Unchecked, for speed: states are validated when entities are created. */
-function withSpeaker(
+const withSpeaker = (
   world: World,
   speaker: Speaker,
   change: Partial<Language & Mind>,
-): World {
-  const entity = world.entities[speaker.id]!;
-  if (typeof entity.state !== 'object' || entity.state === null) {
-    throw new Error(`${entity.type} ${entity.id} has no state fields`);
-  }
-  const state = { ...entity.state, ...change };
-  return {
-    ...world,
-    entities: { ...world.entities, [speaker.id]: { ...entity, state } },
-  };
-}
+): World => withFields(world, speaker.id, change);
 
 function dominantAbove(needs: Levels, above: number): NeedId | null {
   let best: NeedId | null = null;

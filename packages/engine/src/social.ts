@@ -6,6 +6,7 @@ import {
   type MeaningId,
   type NeedId,
 } from './entity.js';
+import { withFields } from './entity-state.js';
 import type { GameEvent } from './event.js';
 import { freeId } from './interact.js';
 import { addLevels } from './brain.js';
@@ -285,22 +286,11 @@ const hatched = (member: Member) =>
 
 const about = (member: Member) => freeToAct(member.mind);
 
-/** Unchecked, for speed: states are validated when entities are created. */
-function withState(
+const withState = (
   world: World,
   member: Member,
   change: Partial<Social & Mind & Language>,
-): World {
-  const entity = world.entities[member.id]!;
-  if (typeof entity.state !== 'object' || entity.state === null) {
-    throw new Error(`${entity.type} ${entity.id} has no state fields`);
-  }
-  const state = { ...entity.state, ...change };
-  return {
-    ...world,
-    entities: { ...world.entities, [member.id]: { ...entity, state } },
-  };
-}
+): World => withFields(world, member.id, change);
 
 const NO_BOND: Bond = { familiarity: 0, affection: 0, trust: 0 };
 

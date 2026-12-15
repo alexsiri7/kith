@@ -111,11 +111,15 @@ export function createWorld(seed: number): World {
 /** The world with `entity` added, or in place of the one with its id. */
 export function withEntity(world: World, entity: Entity): World {
   // Object.assign copies entity maps faster than a spread does once a long
-  // run has made them of many different shapes.
-  return {
-    ...world,
-    entities: Object.assign({}, world.entities, { [entity.id]: entity }),
-  };
+  // run has made them of many different shapes. But adding a key with it can
+  // leave the copy in V8's slow dictionary mode, which every later
+  // Object.assign copy keeps, slowing a catch-up by more than half; a spread
+  // copy never is.
+  const entities =
+    entity.id in world.entities
+      ? Object.assign({}, world.entities, { [entity.id]: entity })
+      : { ...world.entities, [entity.id]: entity };
+  return { ...world, entities };
 }
 
 export function serialiseWorld(world: World): string {

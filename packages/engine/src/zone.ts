@@ -1,4 +1,5 @@
 import type { Entity, TypeId, ZoneCurrent, ZoneFallIn } from './entity.js';
+import { isLoose, isRecord, stepToward } from './entity-state.js';
 import type { Registry } from './registry.js';
 import type { EntityId, World } from './world.js';
 
@@ -12,10 +13,6 @@ export interface Zone {
   readonly passable: boolean;
   readonly fallIn: ZoneFallIn;
   readonly current?: ZoneCurrent;
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 export function zonesOf(world: World, registry: Registry): Zone[] {
@@ -93,21 +90,14 @@ export function zoneCurrents(
   };
   for (const [id, entity] of Object.entries(world.entities)) {
     const type = registry.types.get(entity.type);
-    if (
-      type?.mind !== undefined ||
-      entity.carriedBy !== undefined ||
-      entity.heldByPlayer === true
-    ) {
-      continue;
-    }
+    if (type?.mind !== undefined || !isLoose(entity)) continue;
     const zone = zones.find((z) => sideOf(z, entity.x) === 0);
     if (zone?.current === undefined) continue;
     if (type?.body.floats === true) {
       const { speed, bank } = zone.current;
       const shore =
         entity.x < (zone.lo + zone.hi) / 2 ? zone.lo - bank : zone.hi + bank;
-      const drift = Math.min(Math.abs(shore - entity.x), (speed * dtMs) / 1000);
-      const x = entity.x + Math.sign(shore - entity.x) * drift;
+      const x = stepToward(entity.x, shore, speed, dtMs);
       if (x !== entity.x) change(id, { ...entity, x });
     } else if (type?.body.sinks === true) {
       change(id, undefined);
