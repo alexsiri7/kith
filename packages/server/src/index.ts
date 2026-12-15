@@ -12,7 +12,8 @@ import Fastify, {
 import { accountApi, type AccountStore } from './accounts.js';
 import { auth, publicRoute, type AuthOptions } from './auth.js';
 import { clientMountPath } from './client-mount.js';
-import { mindApi, type MindOptions } from './mind.js';
+import type { MindOptions } from './mind-service.js';
+import { mindApi } from './mind.js';
 import { worldApi, type PrototypeWorldStore } from './prototype-worlds.js';
 
 /**

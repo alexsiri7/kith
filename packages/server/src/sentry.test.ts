@@ -5,7 +5,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { sessionCookie } from './auth.js';
 import { buildServer } from './index.js';
-import { defaultModel } from './mind.js';
+import { defaultModel } from './mind-pricing.js';
 import { startSentry } from './sentry.js';
 
 interface SentEvent {

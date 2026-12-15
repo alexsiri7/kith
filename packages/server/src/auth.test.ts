@@ -14,7 +14,8 @@ import {
 } from './auth.js';
 import { googleProvider, type GoogleIdentity } from './google.js';
 import { buildServer } from './index.js';
-import { defaultModel, type MindOptions } from './mind.js';
+import { defaultModel } from './mind-pricing.js';
+import type { MindOptions } from './mind-service.js';
 import type { PrototypeWorldStore } from './prototype-worlds.js';
 import type { Session, SessionStore } from './sessions.js';
 import type { UserStore } from './users.js';

@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ServerOptions } from './index.js';
-import { defaultModel } from './mind.js';
+import { defaultModel } from './mind-pricing.js';
 
 const validEnv = {
   DATABASE_URL: 'postgres://kith:kith@localhost:5432/kith',
@@ -127,7 +127,7 @@ describe('server entrypoint', () => {
     vi.stubEnv('LLM_MODEL', 'anthropic/claude-sonnet-5');
 
     await expect(import('./main.js')).rejects.toThrow(
-      'LLM_MODEL must be a Requesty model with a list price in mind.ts',
+      'LLM_MODEL must be a Requesty model with a list price in mind-pricing.ts',
     );
     expect(buildServer).not.toHaveBeenCalled();
   });

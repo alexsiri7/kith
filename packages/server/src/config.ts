@@ -2,9 +2,9 @@ import { googleAuthorizationUrl, googleTokenUrl } from './google.js';
 import {
   defaultModel,
   isPricedModel,
-  type MindLimits,
   type PricedModel,
-} from './mind.js';
+} from './mind-pricing.js';
+import type { MindLimits } from './mind-usage.js';
 import { resolvePort } from './port.js';
 
 export interface Config {
@@ -73,7 +73,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       llmModel = env.LLM_MODEL;
     } else {
       problems.push(
-        `LLM_MODEL must be a Requesty model with a list price in mind.ts, like ${defaultModel}, got "${env.LLM_MODEL}"`,
+        `LLM_MODEL must be a Requesty model with a list price in mind-pricing.ts, like ${defaultModel}, got "${env.LLM_MODEL}"`,
       );
     }
   }
