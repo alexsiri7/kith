@@ -117,9 +117,27 @@ export function clearCentre(
   });
 }
 
+/** Why the shop refused, for the player; `reason` says it for logs and tests. */
+export interface ShopRefusal extends Refusal {
+  readonly code:
+    | 'unknownSku'
+    | 'cannotAfford'
+    | 'tooMany'
+    | 'nowhereClear'
+    | 'nothingToImprove'
+    | 'placesNothing'
+    | 'stillInGarden';
+}
+
+const refuse = (code: ShopRefusal['code'], reason: string): ShopRefusal => ({
+  ok: false,
+  code,
+  reason,
+});
+
 /** On success, `entity` is the first entity the item placed or improved. */
 type Bought =
-  | Refusal
+  | ShopRefusal
   | { readonly ok: true; readonly world: World; readonly entity: EntityId };
 
 type Placed = Extract<Placement, { kind: 'place' }>;
@@ -155,7 +173,7 @@ function placeItem(
   const { within, offsets = [0], state = {}, effects = [] } = placement;
   const centre = clearCentre(world, registry, x, type.body.w, offsets, within);
   if (centre === null) {
-    return { ok: false, reason: `nowhere clear to place ${sku}` };
+    return refuse('nowhereClear', `nowhere clear to place ${sku}`);
   }
   const ids: EntityId[] = [];
   const placed = offsets.reduce((next, offset) => {
@@ -187,16 +205,16 @@ export function buy(
   sku: string,
   x: number,
 ): Bought {
-  const refuse = (reason: string): Refusal => ({ ok: false, reason });
   const found = itemOf(registry, sku);
-  if (found === undefined) return refuse(`no shop item "${sku}"`);
+  if (found === undefined) return refuse('unknownSku', `no shop item "${sku}"`);
   const { type, item } = found;
   const paid = spendCoins(world, item.price);
-  if (paid === null) return refuse(`cannot afford ${sku}`);
+  if (paid === null) return refuse('cannotAfford', `cannot afford ${sku}`);
   const { placement } = item;
   if (placement.kind === 'improve') {
     const existing = idsOf(world, type.id);
-    if (existing.length === 0) return refuse(`no ${type.id} to ${sku}`);
+    if (existing.length === 0)
+      return refuse('nothingToImprove', `no ${type.id} to ${sku}`);
     const improved = existing.reduce(
       (next, id) =>
         affect(next, registry, asPlayer(id), placement.effects).world,
@@ -209,7 +227,7 @@ export function buy(
     limit !== undefined &&
     counted(world, type.id, placement) + offsets.length > limit.most
   ) {
-    return refuse(`too many ${type.id}`);
+    return refuse('tooMany', `too many ${type.id}`);
   }
   return placeItem(paid, registry, type, sku, placement, x);
 }
@@ -225,16 +243,14 @@ export function adopt(
   x: number,
 ): Bought {
   const found = itemOf(registry, sku);
-  if (found === undefined) {
-    return { ok: false, reason: `no shop item "${sku}"` };
-  }
+  if (found === undefined) return refuse('unknownSku', `no shop item "${sku}"`);
   const { type, item } = found;
   const { placement } = item;
   if (placement.kind === 'improve') {
-    return { ok: false, reason: `${sku} places nothing` };
+    return refuse('placesNothing', `${sku} places nothing`);
   }
   if (counted(world, type.id, placement) > 0) {
-    return { ok: false, reason: `${type.id} still in the garden` };
+    return refuse('stillInGarden', `${type.id} still in the garden`);
   }
   return placeItem(world, registry, type, sku, placement, x);
 }

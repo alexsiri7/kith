@@ -1,7 +1,7 @@
 import { registry } from '@kith/content';
 import type { World } from '@kith/engine';
 import { describe, expect, it } from 'vitest';
-import { perform, type Host } from './actions.js';
+import { perform, refusalText, type Host } from './actions.js';
 import type { Action, Tab } from './blocks.js';
 import { camera, centredOn } from './camera.js';
 import { Controls } from './controls.js';
@@ -124,5 +124,19 @@ describe('performing', () => {
       { speed: 60 },
       'startOver',
     ]);
+  });
+});
+
+describe('telling why the shop refused', () => {
+  it.each([
+    ['cannotAfford', 'Not enough coins.'],
+    ['tooMany', 'There’s no room for more of those.'],
+    ['nowhereClear', 'There’s nowhere clear to put it.'],
+    ['unknownSku', 'There’s nothing to use that on yet.'],
+    ['nothingToImprove', 'There’s nothing to use that on yet.'],
+    ['placesNothing', 'You can’t buy that now.'],
+    ['stillInGarden', 'You can’t buy that now.'],
+  ] as const)('says %s as %s', (code, text) => {
+    expect(refusalText(code)).toBe(text);
   });
 });

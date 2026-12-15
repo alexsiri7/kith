@@ -1,4 +1,4 @@
-import { adopt, buy, type Registry } from '@kith/engine';
+import { adopt, buy, type Registry, type ShopRefusal } from '@kith/engine';
 import type { Action, Tab } from './blocks.js';
 import type { Controls, Moment } from './controls.js';
 import { kithOf } from './labels.js';
@@ -17,15 +17,22 @@ export interface Host {
   setTab(tab: Tab): void;
 }
 
-/** Why the shop refused, in the player's words, from the engine's reason. */
-function refusalText(reason: string): string {
-  if (reason.startsWith('cannot afford')) return 'Not enough coins.';
-  if (reason.startsWith('too many'))
-    return 'There’s no room for more of those.';
-  if (reason.startsWith('nowhere clear'))
-    return 'There’s nowhere clear to put it.';
-  if (reason.startsWith('no ')) return 'There’s nothing to use that on yet.';
-  return 'You can’t buy that now.';
+/** Why the shop refused, in the player's words. */
+export function refusalText(code: ShopRefusal['code']): string {
+  switch (code) {
+    case 'cannotAfford':
+      return 'Not enough coins.';
+    case 'tooMany':
+      return 'There’s no room for more of those.';
+    case 'nowhereClear':
+      return 'There’s nowhere clear to put it.';
+    case 'unknownSku':
+    case 'nothingToImprove':
+      return 'There’s nothing to use that on yet.';
+    case 'placesNothing':
+    case 'stillInGarden':
+      return 'You can’t buy that now.';
+  }
 }
 
 /**
@@ -70,13 +77,13 @@ export function perform(action: Action, host: Host): void {
     case 'adopt': {
       const x = controls.handX(m.now, m.cam);
       const result = adopt(m.world, host.registry, action.sku, x);
-      if (!result.ok) return notices.toast(refusalText(result.reason), m.now);
+      if (!result.ok) return notices.toast(refusalText(result.code), m.now);
       return controls.adopt(m, action.sku);
     }
     case 'buy': {
       const x = controls.handX(m.now, m.cam);
       const result = buy(m.world, host.registry, action.sku, x);
-      if (!result.ok) return notices.toast(refusalText(result.reason), m.now);
+      if (!result.ok) return notices.toast(refusalText(result.code), m.now);
       return controls.buy(m, action.sku);
     }
   }
