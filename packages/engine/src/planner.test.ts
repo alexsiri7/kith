@@ -658,6 +658,8 @@ describe('Tock feeds a hungry Kith', () => {
       [{ type: 'drag', entity: cake!.id, x: 200 }],
       ctx,
     ).world;
+    const holding = run(taken, never, 3000).world;
+    expect(holding.entities[cake!.id]).toMatchObject({ heldByPlayer: true });
     const put = step(
       taken,
       16,

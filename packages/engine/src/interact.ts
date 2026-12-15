@@ -15,6 +15,7 @@ import {
   type Entity,
   type VerbId,
 } from './entity.js';
+import { setDown } from './entity-state.js';
 import type { GameEvent } from './event.js';
 import { lexiconOf, listens, teach } from './language.js';
 import { launch } from './motion.js';
@@ -399,11 +400,7 @@ function applyEffect(
       return { ...world, entities: Object.fromEntries(entities) };
     }
     case 'carry': {
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { carriedBy, heldByPlayer, ...entity } = entityOf(
-        world,
-        resolve(world, ctx, effect.of),
-      );
+      const entity = setDown(entityOf(world, resolve(world, ctx, effect.of)));
       const holder = actorId(ctx);
       return withEntity(
         world,

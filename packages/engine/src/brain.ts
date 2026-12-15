@@ -2,6 +2,14 @@ import { aurasReaching } from './aura.js';
 import { clamp } from './clamp.js';
 import type { Wish } from './command.js';
 import type { Category, Entity, EntityType, TypeId, VerbId } from './entity.js';
+import {
+  anyAbove,
+  between,
+  isLoose,
+  setDown,
+  stepToward,
+  withFields,
+} from './entity-state.js';
 import type { GameEvent } from './event.js';
 import {
   actorKind,
@@ -67,10 +75,6 @@ export interface Option {
   readonly score: number;
 }
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function entityOf(world: World, id: EntityId): Entity {
   const entity = world.entities[id];
   if (entity === undefined) throw new Error(`No entity "${id}"`);
@@ -94,27 +98,13 @@ export function mindOf(world: World, id: EntityId): Mind {
 }
 
 /** Writes mind fields, and optionally x. */
-function withMind(
+const withMind = (
   world: World,
   self: Self,
   change: Partial<Mind>,
   x?: number,
-): World {
-  const entity = entityOf(world, self.id);
-  if (!isRecord(entity.state)) {
-    throw new Error(`${entity.type} ${entity.id} has no state fields`);
-  }
-  const state = { ...entity.state, ...change };
-  const moved = x === undefined ? entity : { ...entity, x };
-  return withEntity(world, { ...moved, state });
-}
+): World => withFields(world, self.id, change, x);
 
-function between(r: number, [min, max]: readonly [number, number]): number {
-  return min + r * (max - min);
-}
-
-const anyAbove = (needs: Levels, levels: Levels) =>
-  Object.entries(levels).some(([need, level]) => (needs[need] ?? 0) > level);
 const anyBelow = (needs: Levels, levels: Levels) =>
   Object.entries(levels).some(([need, level]) => (needs[need] ?? 1) < level);
 
@@ -252,8 +242,7 @@ export function attend(
   const kind = actorKind(world, registry, { actor: acting, target: id });
   const attended: Attended[] = [];
   for (const other of Object.values(world.entities)) {
-    if (other.id === id || other.carriedBy !== undefined || other.heldByPlayer)
-      continue;
+    if (other.id === id || !isLoose(other)) continue;
     const type = registry.types.get(other.type);
     if (type === undefined || type.affordances.length === 0) continue;
     const x = perceives(def, me, other, type) ? other.x : mind.memory[other.id];
@@ -488,9 +477,7 @@ function putDown(world: World, self: Self): World {
   const { x } = entityOf(world, self.id);
   for (const entity of Object.values(world.entities)) {
     if (entity.carriedBy !== self.id) continue;
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { carriedBy, ...loose } = entity;
-    world = withEntity(world, { ...loose, x });
+    world = withEntity(world, setDown(entity, x));
   }
   return world;
 }
@@ -507,8 +494,7 @@ function pickUp(world: World, self: Self, best: Option): World {
   for (const entity of Object.values(world.entities)) {
     if (
       !brings.types.includes(entity.type) ||
-      entity.carriedBy !== undefined ||
-      entity.heldByPlayer === true ||
+      !isLoose(entity) ||
       Math.abs(entity.x - x) > brings.within
     ) {
       continue;
@@ -626,8 +612,7 @@ function move(
   for (const slow of movement.slow) {
     if ((mind.needs[slow.need] ?? 0) > slow.above) speed *= slow.factor;
   }
-  const nx =
-    me.x + Math.sign(dx) * Math.min(Math.abs(dx), (speed * dtMs) / 1000);
+  const nx = stepToward(me.x, tx, speed, dtMs);
   const zone = crossings(zonesOf(world, self.registry), me.x, nx)[0];
   if (zone === undefined) return withMind(world, self, {}, nx);
   const from = sideOf(zone, me.x) === -1 ? -1 : 1;
@@ -769,12 +754,7 @@ function pursue(
   if (isEntityAct(act)) {
     const target = world.entities[act.target.id];
     const type = target && self.registry.types.get(target.type);
-    if (
-      target === undefined ||
-      type === undefined ||
-      target.carriedBy !== undefined ||
-      target.heldByPlayer
-    ) {
+    if (target === undefined || type === undefined || !isLoose(target)) {
       return stop(world, self, act);
     }
     if (perceives(def, entityOf(world, self.id), target, type)) tx = target.x;

@@ -1,5 +1,11 @@
 import { z } from 'zod';
 import type { Entity } from './entity.js';
+import {
+  isLoose,
+  setDown,
+  withFields,
+  withValidState,
+} from './entity-state.js';
 import type { Registry } from './registry.js';
 import { withEntity, type EntityId, type World } from './world.js';
 import { currentsOf, sideOf, type Zone } from './zone.js';
@@ -115,20 +121,13 @@ export function launch(
   const type = entity && registry.types.get(entity.type);
   if (entity === undefined || type === undefined) return world;
   const { h } = motionOf(entity);
-  const parsed = type.state.safeParse({
-    ...(entity.state as object),
-    vx,
-    vh,
-    h: vh > 0 ? Math.max(h, 1) : h,
-  });
-  if (!parsed.success) {
-    throw new Error(
-      `Launch left ${entity.type} ${id} invalid: ${parsed.error.message}`,
-    );
-  }
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { carriedBy, heldByPlayer, ...loose } = entity;
-  return withEntity(world, { ...loose, state: parsed.data });
+  const state = withValidState(
+    entity,
+    type,
+    { vx, vh, h: vh > 0 ? Math.max(h, 1) : h },
+    'Launch',
+  );
+  return withEntity(world, { ...setDown(entity), state });
 }
 
 /**
@@ -161,16 +160,13 @@ export function playerKicked(
   if (entity === undefined || type === undefined || mark === undefined) {
     return world;
   }
-  const parsed = type.state.safeParse({
-    ...(entity.state as object),
-    [mark.field]: world.clock.simTime + mark.ms,
-  });
-  if (!parsed.success) {
-    throw new Error(
-      `Kick left ${entity.type} ${id} invalid: ${parsed.error.message}`,
-    );
-  }
-  return withEntity(world, { ...entity, state: parsed.data });
+  const state = withValidState(
+    entity,
+    type,
+    { [mark.field]: world.clock.simTime + mark.ms },
+    'Kick',
+  );
+  return withEntity(world, { ...entity, state });
 }
 
 const moving = ({ vx, h, vh }: Motion) => vx !== 0 || h > 0 || vh !== 0;
@@ -213,12 +209,7 @@ export function moveBodies(
   let next = world;
   for (const entity of Object.values(world.entities)) {
     const def = registry.types.get(entity.type)?.body.motion;
-    if (
-      def === undefined ||
-      entity.carriedBy !== undefined ||
-      entity.heldByPlayer === true ||
-      !moving(motionOf(entity))
-    ) {
+    if (def === undefined || !isLoose(entity) || !moving(motionOf(entity))) {
       continue;
     }
     zones ??= currentsOf(world, registry);
@@ -239,10 +230,8 @@ export function moveBodies(
         motion = { vx: 0, h: 0, vh: 0 };
       }
     }
-    // Unchecked, as brain writes minds: the fields are motion's own, and
-    // `fly` keeps the height at or above 0.
-    const state = { ...(entity.state as object), ...motion };
-    next = withEntity(next, { ...entity, x, state });
+    // `fly` keeps the height at or above 0, so its fields stay valid.
+    next = withFields(next, entity.id, motion, x);
   }
   return next;
 }

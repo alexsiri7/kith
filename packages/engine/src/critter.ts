@@ -6,11 +6,12 @@ import {
   type Predicate,
 } from './affordance.js';
 import { formatIssues, type Entity, type TypeId } from './entity.js';
+import { isLoose, stepToward, withFields } from './entity-state.js';
 import { test } from './interact.js';
 import { freeToAct, type Mind } from './mind.js';
 import type { Registry } from './registry.js';
 import { nextFloat } from './rng.js';
-import { withEntity, type World } from './world.js';
+import type { World } from './world.js';
 import { crossings, zonesOf, type Zone } from './zone.js';
 
 /**
@@ -217,13 +218,7 @@ export function moveCritters(
   };
   for (const entity of Object.values(world.entities)) {
     const def = registry.types.get(entity.type)?.critter;
-    if (
-      def === undefined ||
-      entity.carriedBy !== undefined ||
-      entity.heldByPlayer === true
-    ) {
-      continue;
-    }
+    if (def === undefined || !isLoose(entity)) continue;
     minds ??= awakeMinds(world, registry);
     const { flee, wander } = def;
     const self = {
@@ -278,8 +273,7 @@ export function moveCritters(
         }
         goal = { tx, speed: wander.speed };
       }
-      const reach = Math.min(Math.abs(goal.tx - x), (goal.speed * dtMs) / 1000);
-      const nx = x + Math.sign(goal.tx - x) * reach;
+      const nx = stepToward(x, goal.tx, goal.speed, dtMs);
       zones ??= zonesOf(world, registry);
       const short = stopShort(zones, x, nx);
       if (short !== undefined) {
@@ -297,9 +291,7 @@ export function moveCritters(
         };
       }
     }
-    // Unchecked, as motion writes bodies: the fields are the critter's own.
-    const state = { ...(entity.state as object), ...critter };
-    next = withEntity(next, { ...entity, x, state });
+    next = withFields(next, entity.id, critter, x);
   }
   return next;
 }
