@@ -613,7 +613,7 @@ describe.skipIf(databaseUrl === undefined)('PgMindUsage', () => {
         mindReservationLockKey,
       ]);
       const waited = new Promise<never>((_resolve, reject) =>
-        setTimeout(() => reject(new Error('waited for the lock')), 2000),
+        setTimeout(() => reject(new Error('waited for the lock')), 5000),
       );
       await expect(
         Promise.race([usage.reserve(pip, limits, call), waited]),
@@ -624,7 +624,7 @@ describe.skipIf(databaseUrl === undefined)('PgMindUsage', () => {
       ]);
       holder.release();
     }
-  });
+  }, 15_000);
 
   it('reserves no more calls than the limit when asked at once', async () => {
     const pip = await newPlayer();
