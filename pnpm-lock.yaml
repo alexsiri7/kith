@@ -169,6 +169,12 @@ importers:
       '@eslint/js':
         specifier: ^10.0.1
         version: 10.0.1(eslint@10.11.0(supports-color@8.1.1))
+      '@fontsource/nunito':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/sniglet':
+        specifier: 5.3.1
+        version: 5.3.1
       '@playwright/test':
         specifier: ^1.64.0
         version: 1.64.0
@@ -344,6 +350,12 @@ packages:
 
   '@fastify/static@10.1.5':
     resolution: {integrity: sha512-3r0ZFXo82nKlPzySOUYhwWVfPZStfiwjmyevkX7cJWL2yXmEzl0Rpxv+L6L1R4OxqvlDGqf3g8OdBzILKgqe6w==}
+
+  '@fontsource/nunito@5.3.1':
+    resolution: {integrity: sha512-3/rJbalkzyF1Hj6lXnS15AJc+B8fLWLmSGtseDLYFKaNyamJXz6fMNUMbvpnkAQShRaLiS+su5t7oap4UpvlIA==}
+
+  '@fontsource/sniglet@5.3.1':
+    resolution: {integrity: sha512-90oVOU6Y/Z/UmthbdhkQ0T9pHKMyuI8ew6jJJSPKNa7uI+I86DC+EYY6E4AsVpFKWsBEsVI5JvKtT0UxO+/n0g==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -1665,6 +1677,10 @@ snapshots:
       fastify-plugin: 6.0.0
       fastq: 1.20.3
       glob: 13.0.6
+
+  '@fontsource/nunito@5.3.1': {}
+
+  '@fontsource/sniglet@5.3.1': {}
 
   '@humanfs/core@0.19.2':
     dependencies:

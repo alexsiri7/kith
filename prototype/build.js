@@ -1,5 +1,6 @@
 // Inlines style.css, sim.js and ui.js into shell.html -> dist/kith.html (the published single-file prototype),
 // and style.css into welcome.html -> dist/welcome.html (what the server shows signed-out visitors).
+// Both also get the Sniglet and Nunito fonts inlined from @fontsource, so neither page fetches from a font CDN.
 // Both get app-head.html, which makes the site installable: dist/ also gets its manifest, icons and sw.js,
 // and app-files.json naming them, which is the list of files the server serves beside the pages.
 const fs = require('fs'), path = require('path');
@@ -7,6 +8,10 @@ const { kithIcon } = require('./icon.js');
 const d = __dirname, out = f => path.join(d, 'dist', f);
 const read = f => fs.readFileSync(path.join(d, f), 'utf8');
 const style = read('style.css');
+const fontFaces = [['Sniglet', 'sniglet', [400, 800]], ['Nunito', 'nunito', [400, 600, 700]]].flatMap(([family, pkg, weights]) => weights.map(w => {
+  const woff2 = fs.readFileSync(require.resolve(`@fontsource/${pkg}/files/${pkg}-latin-${w}-normal.woff2`)).toString('base64');
+  return `@font-face{font-family:${family};font-style:normal;font-weight:${w};font-display:swap;src:url(data:font/woff2;base64,${woff2}) format('woff2')}`;
+})).join('\n');
 const pageBackground = selector => {
   const m = style.match(new RegExp(selector.replace(/[[\]"]/g, '\\$&') + '\\{[^}]*--bg:(#[0-9a-f]{6})'));
   if (!m) throw new Error(`style.css has no --bg in a ${selector} rule`);
@@ -14,7 +19,7 @@ const pageBackground = selector => {
 };
 const bg = pageBackground(':root'), bgDark = pageBackground(':root[data-theme="dark"]');
 const head = read('app-head.html').replace('/*BG*/', bg).replace('/*BG_DARK*/', bgDark);
-const page = h => h.replace('/*STYLE*/', () => style).replace('<!--APP-->', () => head);
+const page = h => h.replace('/*STYLE*/', () => fontFaces + '\n' + style).replace('<!--APP-->', () => head);
 const icons = [
   { src: '/icon-192.png', size: 192, fill: 0.95 },
   { src: '/icon-512.png', size: 512, fill: 0.95 },

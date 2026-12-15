@@ -490,6 +490,28 @@ test('can be installed as an app from the welcome page and the game', async ({
   await expectInstallable(page);
 });
 
+test('loads its fonts from the page itself, not a font CDN', async ({
+  page,
+}) => {
+  const requested: string[] = [];
+  page.on('request', (r) => requested.push(r.url()));
+  const loadsFont = (font: string) =>
+    page.evaluate(async (f) => (await document.fonts.load(f)).length > 0, font);
+
+  await page.goto('/');
+  await expect(page.locator('#welcome')).toBeVisible();
+  expect(await loadsFont('400 26px Sniglet')).toBe(true);
+
+  await page.getByRole('button', { name: 'Sign in with Google' }).click();
+  await expect(page.locator('#intro')).toBeVisible();
+  expect(await loadsFont('800 34px Sniglet')).toBe(true);
+  expect(await loadsFont('700 16px Nunito')).toBe(true);
+
+  expect(
+    requested.filter((url) => /fonts\.(googleapis|gstatic)\.com/.test(url)),
+  ).toEqual([]);
+});
+
 test('opens offline with the world saved in the browser', async ({
   page,
   context,
