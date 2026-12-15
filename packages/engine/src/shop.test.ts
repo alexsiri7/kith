@@ -130,10 +130,12 @@ describe('buying', () => {
     const poor = { ...world, player: { ...world.player, coins: 29 } };
     expect(buy(poor, registry, 'thing', 300)).toEqual({
       ok: false,
+      code: 'cannotAfford',
       reason: 'cannot afford thing',
     });
     expect(buy(world, registry, 'kite', 300)).toEqual({
       ok: false,
+      code: 'unknownSku',
       reason: 'no shop item "kite"',
     });
   });
@@ -211,6 +213,7 @@ describe('placement', () => {
     );
     expect(buy(flooded, registry, 'thing', 300)).toEqual({
       ok: false,
+      code: 'nowhereClear',
       reason: 'nowhere clear to place thing',
     });
   });
@@ -220,6 +223,7 @@ describe('placement', () => {
     const two = garden({ ...one, id: 'a' }, { ...one, id: 'b' });
     expect(buy(two, registry, 'pair', 300)).toEqual({
       ok: false,
+      code: 'tooMany',
       reason: 'too many thing',
     });
     const gone = garden(
@@ -242,6 +246,7 @@ describe('placement', () => {
     }
     expect(buy(garden(), registry, 'repair', 0)).toEqual({
       ok: false,
+      code: 'nothingToImprove',
       reason: 'no hut to repair',
     });
   });
@@ -263,11 +268,13 @@ describe('adopting', () => {
     const lives = garden({ ...one, id: 'a' });
     expect(adopt(lives, registry, 'pair', 300)).toEqual({
       ok: false,
+      code: 'stillInGarden',
       reason: 'thing still in the garden',
     });
     expect(adopt(lives, registry, 'row', 300).ok).toBe(false);
     expect(adopt(garden(), registry, 'repair', 0)).toEqual({
       ok: false,
+      code: 'placesNothing',
       reason: 'repair places nothing',
     });
   });

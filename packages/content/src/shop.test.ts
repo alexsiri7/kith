@@ -140,6 +140,7 @@ describe('buying', () => {
     const six = garden(...[1, 2, 3, 4, 5, 6].map((i) => kith(i)));
     expect(buy(six, registry, 'egg', 600)).toEqual({
       ok: false,
+      code: 'tooMany',
       reason: 'too many kith',
     });
     const oneGone = garden(
