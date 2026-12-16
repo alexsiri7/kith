@@ -85,3 +85,15 @@ export function stepToward(
     x + Math.sign(tx - x) * Math.min(Math.abs(tx - x), (speed * dtMs) / 1000)
   );
 }
+
+/** Sets down, where `id` stands, whatever it carries. */
+export function putDown(world: World, id: EntityId): World {
+  const carrier = world.entities[id];
+  if (carrier === undefined) throw new Error(`No entity "${id}"`);
+  const { x } = carrier;
+  for (const entity of Object.values(world.entities)) {
+    if (entity.carriedBy !== id) continue;
+    world = withEntity(world, setDown(entity, x));
+  }
+  return world;
+}
