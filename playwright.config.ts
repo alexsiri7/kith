@@ -21,7 +21,8 @@ export default defineConfig({
     },
     // Serves the output of `pnpm build`. Signing in writes users to Postgres,
     // so the database must be reachable, with Kith's role set up as
-    // docs/operations.md says; the API key can be a placeholder.
+    // docs/operations.md says; the API key can be a placeholder. The default
+    // local database has no TLS.
     {
       command:
         'node packages/server/dist/migrate-main.js && node packages/server/dist/main.js',
@@ -32,6 +33,7 @@ export default defineConfig({
         DATABASE_URL:
           process.env.DATABASE_URL ??
           'postgres://kith_app:kith_app@127.0.0.1:5432/kith',
+        ...(process.env.DATABASE_URL === undefined && { DATABASE_TLS: 'off' }),
         LLM_API_KEY: 'e2e-placeholder',
         // Keeps the game off the real Requesty API; tests that need the mind
         // answer /api/mind themselves.

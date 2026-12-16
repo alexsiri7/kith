@@ -145,9 +145,8 @@ describe('server entrypoint', () => {
     await expect(checkDatabase()).rejects.toBe(failure);
   });
 
-  it('connects to DATABASE_URL over TLS verified against Supabase on Railway', async () => {
-    vi.stubEnv('RAILWAY_ENVIRONMENT', 'production');
-
+  it('connects to DATABASE_URL over TLS verified against Supabase by default', async () => {
+    vi.stubEnv('DATABASE_TLS', undefined);
     await import('./main.js');
 
     expect(poolConfigs).toEqual([
