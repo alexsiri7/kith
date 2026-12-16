@@ -12,6 +12,7 @@ import {
 } from '@kith/engine';
 import { describe, expect, it } from 'vitest';
 import { MIGRATIONS } from './migrations.js';
+import { prototypeWorld } from './prototype-v22.js';
 import fixture from './prototype-v22.fixture.json' with { type: 'json' };
 import { registry } from './registry.js';
 
@@ -299,6 +300,16 @@ describe('prototype v2.2 import', () => {
       'a longer log than the game keeps',
       { log: Array.from({ length: 1001 }, () => fixture.log[0]!) },
     ],
+    [
+      'a field no model names holding a long string',
+      { junk: 'x'.repeat(2001) },
+    ],
+    [
+      'a Kith field no model names holding a long string',
+      { kith: [{ ...fixture.kith[0]!, say: 'x'.repeat(2001) }] },
+    ],
+    ['a control character in the player name', { playerName: 'Al\u0000ex' }],
+    ['a field no model names nested five deep', { junk: [[[[[1]]]]] }],
   ])('refuses a save with %s', (_, field) => {
     expect(() => load({ ...fixture, ...field })).toThrow(
       'Not a prototype v2.2 save',
@@ -340,6 +351,14 @@ describe('prototype v2.2 import', () => {
     expect(
       Object.values(world.entities).filter((e) => e.type === 'kith'),
     ).toHaveLength(8);
+  });
+
+  it('keeps a save as it is, and an older one without its garden', () => {
+    expect(prototypeWorld.parse(fixture)).toEqual(fixture);
+    const older: Partial<typeof fixture> = { ...fixture };
+    delete older.shelters;
+    delete older.fauna;
+    expect(prototypeWorld.parse(older)).toEqual(older);
   });
 
   it('refuses anything that is not a prototype save', () => {

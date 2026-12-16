@@ -101,6 +101,7 @@ describe.skipIf(databaseUrl === undefined)('/api/world', () => {
       [sessionCookie]: app.signCookie(`${sessionId}:${Date.now() + day}`),
     };
     return {
+      userId,
       get: () => app.inject({ method: 'GET', url: '/api/world', cookies }),
       put: (payload: unknown) =>
         app.inject({
@@ -121,6 +122,14 @@ describe.skipIf(databaseUrl === undefined)('/api/world', () => {
   }
 
   const withCoins = (coins: number) => ({ ...savedWorld, coins });
+  const withLivingKith = (count: number) => ({
+    ...savedWorld,
+    kith: Array.from({ length: count }, (_, i) => ({
+      ...(savedWorld.kith as object[])[0],
+      id: `kith${i}`,
+      alive: true,
+    })),
+  });
 
   it('answers 401 without a session', async () => {
     const res = await app.inject({ method: 'GET', url: '/api/world' });
@@ -193,10 +202,16 @@ describe.skipIf(databaseUrl === undefined)('/api/world', () => {
 
   it('accepts a save up to 2 MiB and refuses a larger one', async () => {
     const player = await newPlayer();
-    const big = { ...savedWorld, padding: 'x'.repeat(1.5 * 1024 * 1024) };
+    const big = {
+      ...savedWorld,
+      padding: Array.from({ length: 750 }, () => 'x'.repeat(2000)),
+    };
     expect((await player.put({ state: big, version: 0 })).statusCode).toBe(200);
 
-    const tooBig = { ...savedWorld, padding: 'x'.repeat(2 * 1024 * 1024) };
+    const tooBig = {
+      ...savedWorld,
+      padding: Array.from({ length: 1100 }, () => 'x'.repeat(2000)),
+    };
     const res = await player.put({ state: tooBig, version: 1 });
     expect(res.statusCode).toBe(413);
     expect((await player.get()).json()).toEqual({ state: big, version: 1 });
@@ -218,6 +233,15 @@ describe.skipIf(databaseUrl === undefined)('/api/world', () => {
       'with coins beyond any the game gives',
       { state: withCoins(1_000_000_001), version: 0 },
     ],
+    [
+      'with a string longer than any the game writes',
+      { state: { ...savedWorld, junk: 'x'.repeat(2001) }, version: 0 },
+    ],
+    [
+      'with a control character in a name',
+      { state: { ...savedWorld, playerName: 'Al\u0000ex' }, version: 0 },
+    ],
+    ['with seven living Kith', { state: withLivingKith(7), version: 0 }],
     ['with a negative version', { state: savedWorld, version: -1 }],
     ['with a fractional version', { state: savedWorld, version: 1.5 }],
     ['with a version given as text', { state: savedWorld, version: '0' }],
@@ -230,6 +254,28 @@ describe.skipIf(databaseUrl === undefined)('/api/world', () => {
     const res = await player.put(body);
     expect(res.statusCode).toBe(400);
     expect((await player.get()).statusCode).toBe(404);
+  });
+
+  it('lets a garden that already has more than six keep them, but not gain one', async () => {
+    const player = await newPlayer();
+    await new PgPrototypeWorldStore(pool).save(
+      player.userId,
+      0,
+      withLivingKith(7),
+    );
+
+    const same = await player.put({ state: withLivingKith(7), version: 1 });
+    expect(same.statusCode).toBe(200);
+
+    const more = await player.put({ state: withLivingKith(8), version: 2 });
+    expect(more.statusCode).toBe(400);
+    expect((await player.get()).json()).toEqual({
+      state: withLivingKith(7),
+      version: 2,
+    });
+
+    const fewer = await player.put({ state: withLivingKith(6), version: 2 });
+    expect(fewer.statusCode).toBe(200);
   });
 
   it('starts over without letting the old world come back', async () => {
