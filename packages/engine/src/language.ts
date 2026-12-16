@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { clamp } from './clamp.js';
+import { urge } from './biases.js';
+import { mindOf } from './brain.js';
 import type { EntityType, MeaningId, NeedId, VerbId } from './entity.js';
 import { formatIssues } from './entity.js';
 import { withFields } from './entity-state.js';
@@ -497,16 +499,15 @@ export function obey(
   }
   const events: GameEvent[] = [{ type: 'understood', actor: id, verb, obeyed }];
   if (!obeyed) return { world, events };
-  const now = world.clock.simTime;
+  world = urge(world, registry, id, {
+    verb,
+    ms: o.ms,
+    strength: o.strength,
+    from: 'command',
+  });
+  const { act } = mindOf(world, id);
   return {
-    world: withSpeaker(world, kith, {
-      biases: [
-        ...mind.biases.filter((bias) => bias.until > now),
-        { verb, until: now + o.ms, strength: o.strength },
-      ],
-      act: mind.act && { ...mind.act, done: true, until: now },
-      asleep: false,
-    }),
+    world: withSpeaker(world, kith, { act: act && { ...act, done: true } }),
     events,
   };
 }

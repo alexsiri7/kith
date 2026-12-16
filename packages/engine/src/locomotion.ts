@@ -8,6 +8,7 @@ import {
   type Self,
 } from './brain.js';
 import { clamp } from './clamp.js';
+import { aims } from './biases.js';
 import { between, isLoose, stepToward } from './entity-state.js';
 import type { TypeId } from './entity.js';
 import type { GameEvent } from './event.js';
@@ -180,12 +181,7 @@ function resolveUse(
     result.valence * mind.genome.learnRate,
   );
   const biases = mindOf(world, self.id).biases.filter(
-    (bias) =>
-      !(
-        bias.wish === true &&
-        bias.verb === act.verb &&
-        (bias.target === undefined || bias.target === act.target.id)
-      ),
+    (bias) => !(bias.wish === true && aims(bias, act.verb, act.target.id)),
   );
   return withMind(world, self, { biases, act: { ...act, done: true } });
 }

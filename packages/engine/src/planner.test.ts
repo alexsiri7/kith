@@ -591,7 +591,7 @@ describe('Tock feeds a hungry Kith', () => {
     );
     const pip = mindOf(led.world, 'pip');
     expect(pip.biases).toContainEqual(
-      expect.objectContaining({ verb: 'eat', strength: 1.6 }),
+      expect.objectContaining({ verb: 'eat', strength: 1.6, from: 'urge' }),
     );
     expect(pip.biases.find((b) => b.verb === 'eat')).not.toHaveProperty(
       'target',
@@ -740,6 +740,7 @@ describe('Tock sees a cold Kith to shelter', () => {
         verb: 'rest-in',
         target: 'shelter',
         strength: 2,
+        from: 'urge',
       }),
     );
     expect(lexiconOf(guided.world, registry, 'pip').home?.meaning).toBe(

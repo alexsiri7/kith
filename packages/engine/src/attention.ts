@@ -4,6 +4,7 @@ import { isLoose } from './entity-state.js';
 import type { Category, Entity, EntityType, TypeId, VerbId } from './entity.js';
 import { actorKind, refusalOf, type Interaction } from './interact.js';
 import { valueOf } from './learning.js';
+import { biasApplies } from './biases.js';
 import type { Mind, MindDef, ValueCategory } from './mind.js';
 import type { Registry } from './registry.js';
 import type { Social } from './relationship.js';
@@ -77,13 +78,7 @@ export function biasFor(
 ): number {
   let total = 0;
   for (const bias of mind.biases) {
-    if (
-      bias.until > now &&
-      bias.verb === verb &&
-      (bias.target === undefined || bias.target === target)
-    ) {
-      total += bias.strength;
-    }
+    if (biasApplies(bias, now, verb, target)) total += bias.strength;
   }
   return total;
 }

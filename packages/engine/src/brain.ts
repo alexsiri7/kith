@@ -126,4 +126,12 @@ export type { Option } from './decision.js';
 export { decide } from './decision.js';
 export { addLevels } from './needs.js';
 export { adjustOpinion, feedback, valueOf } from './learning.js';
-export { intend, urge, wish } from './biases.js';
+export type { BiasSource } from './biases.js';
+export {
+  aims,
+  biasApplies,
+  intend,
+  steeringBias,
+  urge,
+  wish,
+} from './biases.js';
