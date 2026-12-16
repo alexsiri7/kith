@@ -1,6 +1,7 @@
 const KEY = 'kith.world.v1', SYNC = 'kith.sync.v1', NOTE = 'kith.note';
 const $ = s => document.querySelector(s);
-let world = null, sample = null, speed = 1, lastFrame = performance.now(), saveAcc = 0;
+// claude is the sampler the game may use (claude.ai's or the server's); sample is it while the player lets the mind think, else null.
+let world = null, sample = null, claude = null, speed = 1, lastFrame = performance.now(), saveAcc = 0;
 let camX = 0, panAt = 0, pan = null, skyObjs = { orb: null, clouds: [] }, newsQ = [], newsAt = 0;
 let hand = null, handAt = 0, drag = null, particles = [], flash = 0, pending = false, tab = 'care';
 let consentOk = false, nightBusy = false, cortexAt = -1e9, conflictAt = -1e9, lastActRef = null;
@@ -69,6 +70,8 @@ async function serverMind() {
     throw Object.assign(new Error(body.error || `The mind answered ${res.status}`), { code: body.code });
   } };
 }
+// The player can turn the mind off (world.mindOff): then nothing is sent to Claude and the Kith thinks with the game's own rules.
+function mindChanged() { sample = world && world.mindOff ? null : claude; $('#llm').textContent = world && world.mindOff ? 'Mind: off' : sample ? 'Mind: Claude' : 'Mind: simple'; }
 function select(k) { if (!k) return; world.creature = k; world.sel = k.id; panAt = 0; renderRoster(); renderPanel(); renderTalk(); }
 function withKith(k, fn) { const prev = world.creature; world.creature = k; try { return fn(); } finally { world.creature = prev; } }
 function now() { return Date.now(); }
@@ -978,13 +981,17 @@ function renderPanel() {
     const ms = world.moments.slice().reverse();
     el.innerHTML = ms.length ? `<ol class="mem">${ms.map(m => `<li><span class="muted">${new Date(m.t).toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</span>${esc(m.text)}</li>`).join('')}</ol>` : `<p class="muted">Moments you share will be kept here.</p>`;
   } else if (tab === 'time') {
-    el.innerHTML = `<p class="hint">A garden day lasts ${24 / world.scale} real hours, and ${esc(c.name)} lives about two real weeks. Test controls below: skipping time counts as being away.</p>
+    el.innerHTML = `<h3>Claude</h3><p class="hint">When you chat, what you type, your name and your Kith's names are sent to Requesty, which passes them to Anthropic so Claude can think for your Kith. Turn this off and your Kith thinks with the game's own rules instead, and nothing is sent.</p>
+      <div class="row"><button id="bt-mind" class="ghost">${world.mindOff ? 'Turn the mind on' : 'Turn the mind off'}</button></div>
+      <p class="hint">A garden day lasts ${24 / world.scale} real hours, and ${esc(c.name)} lives about two real weeks. Test controls below: skipping time counts as being away.</p>
       <div class="row wrap"><button data-skip="1">Skip 1 hour</button><button data-skip="6">Skip 6 hours</button><button data-skip="24">Skip 1 day</button></div>
       <div class="row wrap"><button data-speed="1" class="${speed === 1 ? '' : 'ghost'}">Real time</button><button data-speed="60" class="${speed === 60 ? '' : 'ghost'}">60× speed</button></div>
       <div class="row"><button id="bt-reset" class="ghost danger">Start over</button></div>
       <div class="row wrap"><button id="bt-export" class="ghost">Download my data</button><button id="bt-delete" class="ghost danger">Delete my account</button></div>`;
     el.querySelectorAll('[data-skip]').forEach(b => b.onclick = () => skip(+b.dataset.skip));
     el.querySelectorAll('[data-speed]').forEach(b => b.onclick = () => { speed = +b.dataset.speed; renderPanel(); });
+    // Turning the mind back on drops the field, leaving the world as saves from before the setting have it.
+    $('#bt-mind').onclick = () => { if (world.mindOff) delete world.mindOff; else world.mindOff = true; mindChanged(); save(); renderPanel(); };
     $('#bt-reset').onclick = () => { if (!confirm('Erase this world and start again?')) return; fetch('/api/world', { method: 'DELETE' }).then(res => { if (!res.ok) throw new Error(res.status); world = null; forget(); location.reload(); }).catch(() => toast('Starting over needs a connection.')); };
     $('#bt-export').onclick = () => fetch('/api/account', { cache: 'no-store' }).then(res => { if (!res.ok) throw new Error(res.status); return res.blob(); }).then(blob => { const a = document.createElement('a'), url = URL.createObjectURL(blob); a.href = url; a.download = 'kith-data.json'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 10e3); }).catch(() => toast('Downloading your data needs a connection.'));
     $('#bt-delete').onclick = () => { if (!confirm('Delete your account? This erases your world and everything Kith keeps about you, on every device. It cannot be undone.')) return; fetch('/api/account', { method: 'DELETE' }).then(res => { if (!res.ok) throw new Error(res.status); world = null; forget(); location.reload(); }).catch(() => toast('Deleting your account needs a connection.')); };
@@ -1106,7 +1113,7 @@ $('#start').addEventListener('submit', e => {
   e.preventDefault();
   const pn = $('#pname').value.trim(), cn = $('#cnamein').value.trim() || $('#cnamein').placeholder || suggestName(), cn2 = $('#cname2').value.trim() || $('#cname2').placeholder || suggestName();
   if (!pn) { $('#perr').hidden = false; return; }
-  world = newWorld(Math.floor(Math.random() * 1e9), now(), pn, cn, cn2 === cn ? cn2 + ' II' : cn2); world.day0 = gameParts(world.simTime, world.scale).day; $('#intro').hidden = true; save(); renderRoster(); renderPanel(); renderTalk();
+  world = newWorld(Math.floor(Math.random() * 1e9), now(), pn, cn, cn2 === cn ? cn2 + ' II' : cn2); world.day0 = gameParts(world.simTime, world.scale).day; if (!$('#mindon').checked) world.mindOff = true; mindChanged(); $('#intro').hidden = true; save(); renderRoster(); renderPanel(); renderTalk();
 });
 $('#pname').addEventListener('input', () => $('#perr').hidden = true);
 
@@ -1136,6 +1143,6 @@ $('#pname').addEventListener('input', () => $('#perr').hidden = true);
   } else { const a = suggestName(); let b = suggestName(); while (b === a) b = suggestName(); $('#cnamein').placeholder = a; $('#cname2').placeholder = b; $('#intro').hidden = false; }
   try { const note = sessionStorage.getItem(NOTE); if (note) { sessionStorage.removeItem(NOTE); toast(note); } } catch (e) {}
   requestAnimationFrame(frame);
-  try { sample = window.claude && window.claude.use ? await window.claude.use('sample') : await serverMind(); } catch (e) { sample = null; }
-  $('#llm').textContent = sample ? 'Mind: Claude' : 'Mind: simple';
+  try { claude = window.claude && window.claude.use ? await window.claude.use('sample') : await serverMind(); } catch (e) { claude = null; }
+  mindChanged();
 })();

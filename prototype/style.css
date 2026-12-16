@@ -74,6 +74,7 @@ h3{font-family:Sniglet,Nunito,sans-serif;font-weight:400;font-size:17px;margin:0
 .card h2{font-family:Sniglet,Nunito,sans-serif;font-weight:400;font-size:26px;margin:0 0 8px;line-height:1.15}
 .card label{display:block;font-weight:700;font-size:14px;margin:12px 0 4px}
 .card input{width:100%}
+.card label.check{display:flex;align-items:center;gap:8px;font-weight:400}.card label.check input{width:auto;margin:0}
 .card ul,.card ol{padding-left:20px}
 .err{color:var(--warn);font-size:13px;margin:4px 0 0}
 #toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:999px;font-weight:700;font-size:14px;z-index:6;max-width:90vw}
