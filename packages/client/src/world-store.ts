@@ -22,6 +22,10 @@ const STORE_NAME = 'worlds';
 const WORLD_KEY = 'garden';
 /** Apart from the v2.2 prototype's `kith.world.v1` on the same origin. */
 export const STORAGE_KEY = 'kith.next.world.v1';
+/** The v2.2 prototype, still served on this origin, keeps playing from it. */
+export const PROTOTYPE_KEY = 'kith.world.v1';
+/** Set once the prototype's garden has been copied in. */
+export const IMPORTED_KEY = 'kith.next.imported.v1';
 
 function request<T>(r: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -128,4 +132,29 @@ export async function openWorldStore(
   } catch {
     return null;
   }
+}
+
+/**
+ * The saved garden, else the v2.2 prototype's garden on this origin copied
+ * into `store`. The copy happens once: starting over never brings it back.
+ */
+export async function restoreWorld(
+  store: WorldStore,
+  env: StorageEnv,
+  registry: Registry,
+): Promise<World | undefined> {
+  const saved = await store.load();
+  if (saved !== undefined) return saved;
+  let storage: Storage;
+  try {
+    storage = env.localStorage();
+  } catch {
+    return undefined;
+  }
+  const json = storage.getItem(PROTOTYPE_KEY);
+  if (json === null || storage.getItem(IMPORTED_KEY) !== null) return undefined;
+  const world = deserialiseWorld(json, registry, MIGRATIONS);
+  await store.save(world);
+  storage.setItem(IMPORTED_KEY, '1');
+  return world;
 }

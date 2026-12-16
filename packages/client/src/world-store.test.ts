@@ -1,9 +1,17 @@
 import { registry } from '@kith/content';
-import { addCoins } from '@kith/engine';
+import { addCoins, type Language, type Mind } from '@kith/engine';
 import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it } from 'vitest';
 import { fixture } from './fixture-worlds.js';
-import { openWorldStore, STORAGE_KEY, type StorageEnv } from './world-store.js';
+import prototypeSave from '../../content/src/prototype-v22.fixture.json?raw';
+import {
+  IMPORTED_KEY,
+  openWorldStore,
+  PROTOTYPE_KEY,
+  restoreWorld,
+  STORAGE_KEY,
+  type StorageEnv,
+} from './world-store.js';
 
 const WORLD = fixture();
 
@@ -129,5 +137,77 @@ describe('openWorldStore falling back to localStorage', () => {
     storage.setItem(STORAGE_KEY, '{"schemaVersion":1}');
 
     await expect((await opened(env)).load()).rejects.toThrow();
+  });
+});
+
+describe('restoreWorld from the v2.2 prototype', () => {
+  const restored = (env: StorageEnv) =>
+    opened(env).then((store) => restoreWorld(store, env, registry));
+
+  it.each([
+    ['IndexedDB', new IDBFactory()],
+    ['localStorage', undefined],
+  ])('imports its mind and garden into %s', async (_, indexedDB) => {
+    const { env, storage } = browser(indexedDB);
+    storage.setItem(PROTOTYPE_KEY, prototypeSave);
+
+    const world = await restored(env);
+    const kith = Object.values(world!.entities).filter(
+      (e) => e.type === 'kith',
+    );
+    expect(kith.map((k) => (k.state as { name: string }).name)).toEqual([
+      'Pip',
+      'Moss',
+    ]);
+    const pip = kith[0]!.state as Mind & Language;
+    expect(Object.keys(pip.lexicon)).toEqual(['bees', 'no']);
+    expect(pip.needs).toEqual(JSON.parse(prototypeSave).kith[0].d);
+    expect(world!.player.name).toBe('Alex');
+    expect(Object.values(world!.entities).map((e) => e.type)).toEqual(
+      expect.arrayContaining(['ball', 'shelter', 'beehive', 'river', 'tock']),
+    );
+    expect(await (await opened(env)).load()).toEqual(world);
+    expect(storage.getItem(PROTOTYPE_KEY)).toBe(prototypeSave);
+  });
+
+  it('imports once: a second restore keeps the garden as played since', async () => {
+    const { env, storage } = browser(new IDBFactory());
+    storage.setItem(PROTOTYPE_KEY, prototypeSave);
+    const imported = (await restored(env))!;
+    const played = addCoins(imported, 7);
+    await (await opened(env)).save(played);
+
+    expect(await restored(env)).toEqual(played);
+  });
+
+  it('does not bring the prototype garden back after starting over', async () => {
+    const { env, storage } = browser(new IDBFactory());
+    storage.setItem(PROTOTYPE_KEY, prototypeSave);
+    await restored(env);
+    await (await opened(env)).clear();
+
+    expect(await restored(env)).toBeUndefined();
+  });
+
+  it('keeps a garden already started here over the prototype one', async () => {
+    const { env, storage } = browser(new IDBFactory());
+    await (await opened(env)).save(WORLD);
+    storage.setItem(PROTOTYPE_KEY, prototypeSave);
+
+    expect(await restored(env)).toEqual(WORLD);
+    expect(storage.getItem(IMPORTED_KEY)).toBeNull();
+  });
+
+  it('has nothing to restore without a prototype save', async () => {
+    const { env } = browser(new IDBFactory());
+    expect(await restored(env)).toBeUndefined();
+  });
+
+  it('refuses an unreadable prototype save, keeping nothing', async () => {
+    const { env, storage } = browser(new IDBFactory());
+    storage.setItem(PROTOTYPE_KEY, '{"kith":"nope"}');
+
+    await expect(restored(env)).rejects.toThrow();
+    expect(await (await opened(env)).load()).toBeUndefined();
   });
 });
