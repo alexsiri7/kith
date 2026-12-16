@@ -11,5 +11,8 @@
   "dependencies": {
     "@kith/content": "workspace:*",
     "@kith/engine": "workspace:*"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "6.2.9"
   }
 }

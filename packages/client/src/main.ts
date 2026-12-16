@@ -15,6 +15,7 @@ import { Presentation, SPEECH_MS } from './presentation.js';
 import { render, sceneOf } from './renderer.js';
 import './style.css';
 import { VIEW_H, VIEW_W } from './view.js';
+import { openWorldStore, type WorldStore } from './world-store.js';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#world');
 const ctx = canvas?.getContext('2d');
@@ -28,9 +29,13 @@ if (!talk || !msg)
 /** The prototype stepped the world at most this many real ms at a time. */
 const MAX_STEP_REAL_MS = 200;
 const HOUR_MS = 3_600_000;
+/** At most this much play is lost when the tab closes before a save lands. */
+const SAVE_MS = 10_000;
 
-/** No garden until the player names the eggs; the page only replaces it with the engine's. */
+/** No garden until the player names the eggs or a saved one returns; the page only replaces it with the engine's. */
 let world: World | null = null;
+/** Null when the browser keeps nothing: the garden still plays, unsaved. */
+let store: WorldStore | null = null;
 let cam: Camera = camera(0);
 let shown = new Presentation();
 /** How many times real time the garden runs. */
@@ -40,6 +45,21 @@ const notices = new Notices();
 let last = performance.now();
 /** The pointer being followed; any other is ignored until it lifts. */
 let pointer: number | null = null;
+
+function persist(): void {
+  if (store === null || world === null) return;
+  store
+    .save(world)
+    .catch((e: unknown) => console.error('Kith could not save the garden', e));
+}
+
+function enter(next: World): void {
+  world = next;
+  shown = new Presentation();
+  notices.start(world, registry);
+  const selected = world.selectedKith && world.entities[world.selectedKith];
+  cam = camera(selected ? centredOn(selected.x) : 0);
+}
 
 const moment = (): Moment | null =>
   world && { world, cam, shown, now: performance.now() };
@@ -63,17 +83,19 @@ const host: PageHost = {
   startOver() {
     if (!confirm('Erase this world and start again?')) return;
     world = null;
+    store
+      ?.clear()
+      .catch((e: unknown) =>
+        console.error('Kith could not forget the garden', e),
+      );
     page.showIntro();
   },
   setTab(tab) {
     page.setTab(tab);
   },
   begin(playerName, eggs) {
-    world = newGarden(Math.floor(Math.random() * 1e9), playerName, eggs);
-    shown = new Presentation();
-    notices.start(world, registry);
-    const selected = world.selectedKith && world.entities[world.selectedKith];
-    cam = camera(selected ? centredOn(selected.x) : 0);
+    enter(newGarden(Math.floor(Math.random() * 1e9), playerName, eggs));
+    persist();
   },
   greet() {
     if (world === null) return;
@@ -172,7 +194,30 @@ talk.addEventListener('submit', (e) => {
   msg.value = '';
 });
 
+/** Opens the browser's saved garden, or the intro when there is none to restore. */
+async function restore(): Promise<void> {
+  store = await openWorldStore(
+    {
+      indexedDB: globalThis.indexedDB,
+      localStorage: () => window.localStorage,
+    },
+    registry,
+  );
+  if (store === null) console.warn('Kith cannot save here: storage is blocked');
+  const saved = await store?.load().catch((e: unknown) => {
+    console.error('Kith could not restore the garden', e);
+    return undefined;
+  });
+  if (saved === undefined) page.showIntro();
+  else enter(saved);
+}
+
 window.addEventListener('resize', resize);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') persist();
+});
+window.addEventListener('pagehide', persist);
+setInterval(persist, SAVE_MS);
 resize();
-page.showIntro();
+void restore();
 requestAnimationFrame(frame);
