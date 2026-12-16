@@ -115,8 +115,8 @@ export function parseWorldSave(body: unknown): WorldSave | null {
 /** The shop's limit: a garden holds six living Kith, eggs included. */
 const maxLivingKith = 6;
 
-function livingKith(state: PrototypeState | null): number {
-  const kith = state?.kith;
+function livingKith(state: PrototypeState): number {
+  const { kith } = state;
   return Array.isArray(kith)
     ? kith.filter((k: { alive?: unknown }) => k.alive === true).length
     : 0;
@@ -158,8 +158,11 @@ export const worldApi = fp<{ worlds: PrototypeWorldStore }>(
         const owner = signedInUser(request);
         const stored = await worlds.load(owner);
         // A garden that already had more than six keeps them, but gains none.
+        // A first save may be a garden kept from before the server, which
+        // could already hold more, so it is taken as it is.
         if (
           stored.version === save.version &&
+          stored.state !== null &&
           livingKith(save.state) >
             Math.max(maxLivingKith, livingKith(stored.state))
         ) {

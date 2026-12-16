@@ -101,7 +101,6 @@ describe.skipIf(databaseUrl === undefined)('/api/world', () => {
       [sessionCookie]: app.signCookie(`${sessionId}:${Date.now() + day}`),
     };
     return {
-      userId,
       get: () => app.inject({ method: 'GET', url: '/api/world', cookies }),
       put: (payload: unknown) =>
         app.inject({
@@ -241,7 +240,6 @@ describe.skipIf(databaseUrl === undefined)('/api/world', () => {
       'with a control character in a name',
       { state: { ...savedWorld, playerName: 'Al\u0000ex' }, version: 0 },
     ],
-    ['with seven living Kith', { state: withLivingKith(7), version: 0 }],
     ['with a negative version', { state: savedWorld, version: -1 }],
     ['with a fractional version', { state: savedWorld, version: 1.5 }],
     ['with a version given as text', { state: savedWorld, version: '0' }],
@@ -258,11 +256,8 @@ describe.skipIf(databaseUrl === undefined)('/api/world', () => {
 
   it('lets a garden that already has more than six keep them, but not gain one', async () => {
     const player = await newPlayer();
-    await new PgPrototypeWorldStore(pool).save(
-      player.userId,
-      0,
-      withLivingKith(7),
-    );
+    const first = await player.put({ state: withLivingKith(7), version: 0 });
+    expect(first.statusCode).toBe(200);
 
     const same = await player.put({ state: withLivingKith(7), version: 1 });
     expect(same.statusCode).toBe(200);
