@@ -158,13 +158,17 @@ export const worldApi = fp<{ worlds: PrototypeWorldStore }>(
         const owner = signedInUser(request);
         const stored = await worlds.load(owner);
         // A garden that already had more than six keeps them, but gains none.
-        // A first save may be a garden kept from before the server, which
-        // could already hold more, so it is taken as it is.
+        // A first save (version 0) may be a garden kept from before the
+        // server, which could already hold more, so it is taken as it is.
+        // After Start over the version is never 0 again, so six holds.
         if (
           stored.version === save.version &&
-          stored.state !== null &&
+          stored.version !== 0 &&
           livingKith(save.state) >
-            Math.max(maxLivingKith, livingKith(stored.state))
+            Math.max(
+              maxLivingKith,
+              stored.state === null ? 0 : livingKith(stored.state),
+            )
         ) {
           return reply
             .code(400)

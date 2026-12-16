@@ -289,4 +289,17 @@ describe.skipIf(databaseUrl === undefined)('/api/world', () => {
     const fresh = await player.put({ state: withCoins(5), version: 2 });
     expect(fresh.json()).toEqual({ version: 3 });
   });
+
+  it('holds a world saved after Start over to six Kith', async () => {
+    const player = await newPlayer();
+    await player.put({ state: withLivingKith(7), version: 0 });
+    await player.erase();
+
+    const res = await player.put({ state: withLivingKith(7), version: 2 });
+    expect(res.statusCode).toBe(400);
+    expect((await player.get()).statusCode).toBe(404);
+
+    const six = await player.put({ state: withLivingKith(6), version: 2 });
+    expect(six.statusCode).toBe(200);
+  });
 });
