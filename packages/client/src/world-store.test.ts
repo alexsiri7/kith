@@ -1,7 +1,7 @@
 import { registry } from '@kith/content';
 import { addCoins, type Language, type Mind } from '@kith/engine';
 import { IDBFactory } from 'fake-indexeddb';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fixture } from './fixture-worlds.js';
 import prototypeSave from '../../content/src/prototype-v22.fixture.json?raw';
 import {
@@ -11,6 +11,7 @@ import {
   restoreWorld,
   STORAGE_KEY,
   type StorageEnv,
+  type WorldStore,
 } from './world-store.js';
 
 const WORLD = fixture();
@@ -209,5 +210,35 @@ describe('restoreWorld from the v2.2 prototype', () => {
 
     await expect(restored(env)).rejects.toThrow();
     expect(await (await opened(env)).load()).toBeUndefined();
+  });
+
+  it('does not mark the import done when saving it fails', async () => {
+    const { env, storage } = browser(new IDBFactory());
+    storage.setItem(PROTOTYPE_KEY, prototypeSave);
+    const failing: WorldStore = {
+      load: async () => undefined,
+      save: () => Promise.reject(new Error('quota')),
+      clear: async () => {},
+    };
+
+    await expect(restoreWorld(failing, env, registry)).rejects.toThrow();
+    expect(storage.getItem(IMPORTED_KEY)).toBeNull();
+  });
+
+  it('keeps the imported garden when the import cannot be marked', async () => {
+    const { env, storage } = browser(new IDBFactory());
+    storage.setItem(PROTOTYPE_KEY, prototypeSave);
+    const setItem = storage.setItem.bind(storage);
+    storage.setItem = (key, value) => {
+      if (key === IMPORTED_KEY)
+        throw new DOMException('full', 'QuotaExceededError');
+      setItem(key, value);
+    };
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const world = await restored(env);
+    quiet.mockRestore();
+    expect(world).toBeDefined();
+    expect(await (await opened(env)).load()).toEqual(world);
   });
 });

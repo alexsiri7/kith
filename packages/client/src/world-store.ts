@@ -155,6 +155,12 @@ export async function restoreWorld(
   if (json === null || storage.getItem(IMPORTED_KEY) !== null) return undefined;
   const world = deserialiseWorld(json, registry, MIGRATIONS);
   await store.save(world);
-  storage.setItem(IMPORTED_KEY, '1');
+  try {
+    storage.setItem(IMPORTED_KEY, '1');
+  } catch (e) {
+    // The garden is already saved; losing it over the marker would be worse
+    // than importing again after a later start over.
+    console.error('Kith could not mark the prototype garden as imported', e);
+  }
   return world;
 }
