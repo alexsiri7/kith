@@ -33,6 +33,7 @@ declare global {
   const SHOP: { egg: { price: number } };
   const world: {
     simTime: number;
+    mindOff?: boolean;
     coins: number;
     lastKick?: number;
     log: { type: string }[];
@@ -861,6 +862,65 @@ test("talks with Claude's reply from the server, and without Claude once it is r
   await expect(chat.nth(-2)).toHaveText('Alex still there?');
   await expect(chat.last()).toContainText('Pip');
   expect(asked).toHaveLength(calls);
+});
+
+test('sends nothing to Claude once the player turns the mind off', async ({
+  page,
+}) => {
+  const asked: unknown[] = [];
+  await page.route('/api/mind', (route) => {
+    if (route.request().method() === 'GET') {
+      return route.fulfill({ json: { available: true } });
+    }
+    asked.push(route.request().postDataJSON());
+    return route.fulfill({ json: { learned: [], say: 'yum!', mood: 'happy' } });
+  });
+  await page.goto('/');
+  await expect(page.locator('#welcome')).toContainText('Requesty');
+  await expect(page.locator('#welcome')).toContainText('Anthropic');
+  await page.getByRole('button', { name: 'Sign in with Google' }).click();
+  await startWorld(page);
+  await expect(page.locator('#llm')).toHaveText('Mind: Claude');
+
+  await page.getByRole('tab', { name: 'Time' }).click();
+  await page.getByRole('button', { name: 'Turn the mind off' }).click();
+  await expect(page.locator('#llm')).toHaveText('Mind: off');
+
+  await page.evaluate(() => {
+    world.creature.hatchAt = world.simTime;
+  });
+  await expect
+    .poll(() => page.evaluate(() => world.creature.stage))
+    .not.toBe('egg');
+  await page.evaluate(() => {
+    world.creature.asleep = false;
+    world.creature.lex.yum = { m: 'food', s: 1, at: world.simTime };
+  });
+  await page.locator('#msg').fill('hello pip');
+  await page.locator('#talk').getByRole('button', { name: 'Say' }).click();
+  await expect(page.locator('#chat p').last()).toContainText('Pip');
+  expect(asked).toEqual([]);
+
+  expect(await page.evaluate(() => save())).toBe(true);
+  await page.reload();
+  await expect(page.locator('#llm')).toHaveText('Mind: off');
+  await page.getByRole('tab', { name: 'Time' }).click();
+  await page.getByRole('button', { name: 'Turn the mind on' }).click();
+  await expect(page.locator('#llm')).toHaveText('Mind: Claude');
+  expect(await page.evaluate(() => world.mindOff)).toBeUndefined();
+});
+
+test('places the eggs with the mind off when the player says so', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Sign in with Google' }).click();
+  await expect(page.locator('#intro')).toContainText('Requesty');
+  await page.locator('#pname').fill('Alex');
+  await page.getByLabel('Let Claude think for them').uncheck();
+  await page.getByRole('button', { name: 'Place the egg' }).click();
+  await expect(page.locator('#llm')).toHaveText('Mind: off');
+  expect(await page.evaluate(() => world.mindOff)).toBe(true);
 });
 
 test('keeps the new client at its mount', async ({ page }) => {
