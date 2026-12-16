@@ -16,7 +16,7 @@ import {
   type PanelContext,
 } from './tabs.js';
 
-const CTX: PanelContext = { asked: new Map(), speed: 1 };
+const CTX: PanelContext = { speed: 1 };
 
 /** Each panel is drawn from a frozen world and leaves it as it was. */
 function drawn(world: World, panel: (world: World) => Block[]) {
@@ -204,7 +204,7 @@ describe('Brain', () => {
     }
     const scores = mindOf(world, 'Pip').lastScores;
     const { blocks, html } = drawn(deepFreeze(world), (w) =>
-      brain(w, registry, 'Pip', CTX),
+      brain(w, registry, 'Pip'),
     );
     const [table] = of(blocks, 'scores');
     expect(table!.rows.map((r) => r.score)).toEqual(scores.map((s) => s.score));
@@ -225,7 +225,7 @@ describe('Brain', () => {
         ],
       }),
     );
-    const { blocks } = drawn(world, (w) => brain(w, registry, 'Pip', CTX));
+    const { blocks } = drawn(world, (w) => brain(w, registry, 'Pip'));
     const [table] = of(blocks, 'scores');
     expect(table!.rows.map((r) => [r.label, r.width])).toEqual([
       ['Eat a carrot', 100],
@@ -243,9 +243,7 @@ describe('Brain', () => {
         opinions: { river: -1, beehive: -0.5 },
       }),
     );
-    const { blocks, html } = drawn(world, (w) =>
-      brain(w, registry, 'Pip', CTX),
-    );
+    const { blocks, html } = drawn(world, (w) => brain(w, registry, 'Pip'));
     const items = of(blocks, 'items').flatMap((b) => b.items);
     expect(items).toContainEqual({
       title: 'When hungry → eat food',
@@ -265,7 +263,7 @@ describe('Brain', () => {
         },
       }),
     );
-    const { blocks } = drawn(world, (w) => brain(w, registry, 'Pip', CTX));
+    const { blocks } = drawn(world, (w) => brain(w, registry, 'Pip'));
     expect(bars(blocks)['Moss (parent)']).toBe(0.7);
   });
 
@@ -273,7 +271,7 @@ describe('Brain', () => {
     const world = fixture((w) =>
       withState(w, 'Pip', { stage: 'egg', hatchAt: GAME_DAY_MS * 9 }),
     );
-    expect(drawn(world, (w) => brain(w, registry, 'Pip', CTX)).blocks).toEqual([
+    expect(drawn(world, (w) => brain(w, registry, 'Pip')).blocks).toEqual([
       { kind: 'text', text: 'Nothing to see yet.', tone: 'muted' },
     ]);
   });

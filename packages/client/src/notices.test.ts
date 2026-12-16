@@ -1,4 +1,4 @@
-import { KITH_LANGUAGE, registry } from '@kith/content';
+import { registry } from '@kith/content';
 import {
   createEntity,
   withEntity,
@@ -174,21 +174,5 @@ describe('dialogs', () => {
     expect(notices.nextDialog()).toMatchObject({ kind: 'memorial' });
     notices.closeDialog();
     expect(notices.nextDialog()).toEqual({ kind: 'rename', kith: 'Pip' });
-  });
-
-  it('remember the commands a Kith obeyed, until they wear off', () => {
-    const notices = started();
-    notices.observe(
-      WORLD,
-      registry,
-      [
-        { type: 'understood', actor: 'Pip', verb: 'eat', obeyed: true },
-        { type: 'understood', actor: 'Moss', verb: 'eat', obeyed: false },
-      ],
-      0,
-    );
-    expect([...notices.asked]).toEqual([
-      ['Pip', { verb: 'eat', until: NOON + KITH_LANGUAGE.obey.ms }],
-    ]);
   });
 });

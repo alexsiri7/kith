@@ -161,7 +161,7 @@ export class Page {
     const status = statusView(world, registry);
     this.write(el.doing, esc(status.doing));
     this.write(el.now, esc(status.clock));
-    const why = whyLine(world, registry, world.selectedKith, notices.asked);
+    const why = whyLine(world, registry, world.selectedKith);
     this.write(el.why, whyHtml(why));
     for (const { button, tab } of el.tabs) {
       const selected = String(tab === this.tab);
@@ -171,10 +171,7 @@ export class Page {
     }
     if (!this.holding && now - this.panelAt >= PANEL_MS) {
       this.panelAt = now;
-      const blocks = panelOf(this.tab, world, registry, {
-        asked: notices.asked,
-        speed,
-      });
+      const blocks = panelOf(this.tab, world, registry, { speed });
       this.writePanel(toHtml(blocks));
     }
     const toast = notices.current(now);
