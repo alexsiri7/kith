@@ -1,4 +1,4 @@
-import { prototypeSave } from '@kith/content';
+import { prototypeWorld } from '@kith/content';
 import fp from 'fastify-plugin';
 import type pg from 'pg';
 import { signedInUser } from './auth.js';
@@ -93,18 +93,33 @@ export interface WorldSave {
 /** The largest version the `integer` column `prototype_worlds.version` holds. */
 const maxVersion = 2 ** 31 - 1;
 
-/** Checks the version and that the state is a prototype world. */
-export function isWorldSave(body: unknown): body is WorldSave {
-  if (typeof body !== 'object' || body === null) return false;
+/**
+ * The save's version and its state as validated, or null when the version is
+ * not one the column holds or the state is not a prototype world.
+ */
+export function parseWorldSave(body: unknown): WorldSave | null {
+  if (typeof body !== 'object' || body === null) return null;
   const { state, version } = body as Record<string, unknown>;
   if (
+    typeof version !== 'number' ||
     !Number.isInteger(version) ||
-    (version as number) < 0 ||
-    (version as number) > maxVersion
+    version < 0 ||
+    version > maxVersion
   ) {
-    return false;
+    return null;
   }
-  return prototypeSave.safeParse(state).success;
+  const parsed = prototypeWorld.safeParse(state);
+  return parsed.success ? { state: parsed.data, version } : null;
+}
+
+/** The shop's limit: a garden holds six living Kith, eggs included. */
+const maxLivingKith = 6;
+
+function livingKith(state: PrototypeState): number {
+  const { kith } = state;
+  return Array.isArray(kith)
+    ? kith.filter((k: { alive?: unknown }) => k.alive === true).length
+    : 0;
 }
 
 /** A real save is about 50 KB; this leaves room for a long-lived garden. */
@@ -134,15 +149,35 @@ export const worldApi = fp<{ worlds: PrototypeWorldStore }>(
       '/api/world',
       { bodyLimit: worldBodyLimit },
       async (request, reply) => {
-        if (!isWorldSave(request.body)) {
+        const save = parseWorldSave(request.body);
+        if (save === null) {
           return reply
             .code(400)
             .send({ error: 'Expected { state, version } with a Kith world' });
         }
-        const { state, version } = request.body;
+        const owner = signedInUser(request);
+        const stored = await worlds.load(owner);
+        // A garden that already had more than six keeps them, but gains none.
+        // A first save (version 0) may be a garden kept from before the
+        // server, which could already hold more, so it is taken as it is.
+        // After Start over the version is never 0 again, so six holds.
+        if (
+          stored.version === save.version &&
+          stored.version !== 0 &&
+          livingKith(save.state) >
+            Math.max(
+              maxLivingKith,
+              stored.state === null ? 0 : livingKith(stored.state),
+            )
+        ) {
+          return reply
+            .code(400)
+            .send({ error: 'A garden holds six Kith at most' });
+        }
+        const { state, version } = save;
         try {
           return {
-            version: await worlds.save(signedInUser(request), version, state),
+            version: await worlds.save(owner, version, state),
           };
         } catch (error) {
           if (!(error instanceof PrototypeWorldConflict)) throw error;

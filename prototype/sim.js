@@ -879,8 +879,10 @@ function socialStep(w, dt, gh, ctx, events) {
       if (!ctx.live && !b.asleep) for (const [wd, e] of Object.entries(b.lex)) if (e.s >= 0.5 && !wd.startsWith('kin:') && e.m !== 'self') { const le = a.lex[wd]; if (!le || le.m === e.m) { const prev = w.creature; w.creature = a; teach(w, wd, e.m, 0.04 * gh * (b.parents && a.parents.includes(b.id) ? 1.5 : 1)); w.creature = prev; } }
     }
   }
-  // bonding and eggs
-  if (ks.length < 6) for (const a of ks) for (const b of ks) {
+  // bonding and eggs: a garden holds six Kith at most, eggs included, as in the shop
+  let alive = w.kith.filter(k => k.alive).length;
+  for (const a of ks) for (const b of ks) {
+    if (alive >= 6) return;
     if (a.id >= b.id || a.stage !== 'adult' || b.stage !== 'adult' || a.asleep || b.asleep) continue;
     if (Math.abs(a.x - b.x) > 70 || !content(a) || !content(b)) continue;
     if (a.parents.includes(b.id) || b.parents.includes(a.id) || (a.parents.length && a.parents.some(p => b.parents.includes(p)))) continue;
@@ -888,7 +890,7 @@ function socialStep(w, dt, gh, ctx, events) {
     if (ra.affection < 0.55 || rb.affection < 0.55) continue;
     if ((a.lastEgg && T - a.lastEgg < 1.5 * DAY) || (b.lastEgg && T - b.lastEgg < 1.5 * DAY)) continue;
     if (Math.random() > dt / (3 * HOUR / (w.scale || 1))) continue;
-    layEgg(w, a, b, events);
+    layEgg(w, a, b, events); alive++;
   }
 }
 const EGG_NAMES = ['Pip', 'Moss', 'Tansy', 'Bram', 'Wren', 'Nib', 'Olly', 'Fen', 'Juniper', 'Quill', 'Sorrel', 'Bean', 'Kip', 'Lark', 'Pom', 'Tuft', 'Ember', 'Clove'];

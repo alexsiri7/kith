@@ -58,21 +58,34 @@ const OPINION_TYPES = {
 
 const level = z.number().min(0).max(1);
 const opinion = z.number().min(-1).max(1);
+/** Any character but a control one; tabs and line breaks are text. */
+const printable = /^(?:[\t\n\r]|\P{Cc})*$/u;
 /** Ids, names and words: the game's longest is a 120-letter word from the chat. */
-const label = z.string().max(200);
+const label = z.string().max(200).regex(printable);
 /** What the log, the memory book, dreams and beliefs say. */
-const prose = z.string().max(2000);
+const prose = z.string().max(2000).regex(printable);
+/** A JSON value whose containers nest at most `depth` deep. */
+function jsonUpTo(depth: number): z.ZodType {
+  const scalar = z.union([z.null(), z.boolean(), z.number(), prose]);
+  if (depth === 0) return scalar;
+  const inner = jsonUpTo(depth - 1);
+  return z.union([scalar, z.array(inner), z.record(label, inner)]);
+}
+/** A field the engine has no equivalent of: the game nests none over 2 deep. */
+const json = jsonUpTo(4);
+/** An object that keeps, as bounded JSON, the fields it does not name. */
+const open = <T extends z.core.$ZodLooseShape>(shape: T) =>
+  z.object(shape).catchall(json);
 
 /**
- * A v2.2 prototype save, checked for the fields the world model holds. What
- * the engine keeps no equivalent of, such as a Kith's learned habits, its
- * news or the chat, passes through unchecked. A Kith's mind and the garden
- * may be missing from an older save: the prototype's loader then left a
- * Kith's mind as it was and laid out its new garden, and so does the import.
- * Strings, coins and the lists the game itself trims are bounded well above
- * anything the game writes.
+ * A v2.2 prototype save as the game writes it, and as the server stores it.
+ * Every field is checked: those the world model holds by their type, the rest,
+ * such as a Kith's learned habits, its news or the chat, as JSON with bounded
+ * strings and nesting, and all of them kept. A Kith's mind and the garden may
+ * be missing from an older save. Strings, coins and the lists the game itself
+ * trims are bounded well above anything the game writes.
  */
-export const prototypeSave = z.object({
+export const prototypeWorld = open({
   v: z.literal(1),
   seed: z.int().min(0).max(0xffffffff),
   scale: z.number().positive().optional(),
@@ -83,7 +96,7 @@ export const prototypeSave = z.object({
   playerName: label,
   sel: label.nullable().optional(),
   kith: z.array(
-    z.object({
+    open({
       id: label,
       name: label,
       stage: z.enum(KITH_STAGES),
@@ -98,7 +111,11 @@ export const prototypeSave = z.object({
       asleep: z.boolean().optional(),
       d: z.record(z.enum(NEEDS), level).optional(),
       genome: genomeSchema
-        .extend({ syll: z.array(label.min(1)).min(1) })
+        .extend({
+          syll: z.array(label.min(1)).min(1),
+          agreeable: level.optional(),
+        })
+        .catchall(json)
         .optional(),
       objVal: z
         .partialRecord(
@@ -107,10 +124,10 @@ export const prototypeSave = z.object({
         )
         .optional(),
       riverFear: level.optional(),
-      lex: z.record(label, z.object({ m: label, s: z.number() })).optional(),
+      lex: z.record(label, open({ m: label, s: z.number() })).optional(),
       beliefs: z
         .array(
-          z.object({
+          open({
             about: label,
             feel: opinion,
             text: prose,
@@ -119,14 +136,14 @@ export const prototypeSave = z.object({
         )
         .max(20)
         .optional(),
-      rel: bondSchema.optional(),
-      kin: z.record(label, bondSchema).optional(),
-      robotRel: bondSchema.optional(),
+      rel: bondSchema.catchall(json).optional(),
+      kin: z.record(label, bondSchema.catchall(json)).optional(),
+      robotRel: bondSchema.catchall(json).optional(),
     }),
   ),
-  robot: z.object({ name: label, x: z.number() }),
+  robot: open({ name: label, x: z.number() }),
   items: z.array(
-    z.object({
+    open({
       id: label,
       type: label,
       x: z.number(),
@@ -137,7 +154,7 @@ export const prototypeSave = z.object({
   ),
   log: z
     .array(
-      z.object({
+      open({
         t: z.number(),
         type: label,
         text: prose,
@@ -145,12 +162,10 @@ export const prototypeSave = z.object({
       }),
     )
     .max(1000),
-  moments: z.array(z.object({ t: z.number(), text: prose, id: label })),
-  dreams: z
-    .array(z.object({ t: z.number(), who: label, text: prose }))
-    .max(100),
+  moments: z.array(open({ t: z.number(), text: prose, id: label })),
+  dreams: z.array(open({ t: z.number(), who: label, text: prose })).max(100),
   pending: z.array(
-    z.object({
+    open({
       id: label,
       since: z.number(),
       until: z.number(),
@@ -158,34 +173,51 @@ export const prototypeSave = z.object({
     }),
   ),
   bridge: z.boolean(),
-  shelters: z
-    .array(z.object({ x: z.number(), integ: z.number() }))
-    .default([{ x: SHELTER_X, integ: 1 }]),
-  patch: z.array(z.number()).default([...CARROT_GROWTH]),
-  patchX: z.array(z.number()).default([...CARROT_XS]),
-  bushes: z
-    .array(z.object({ x: z.number(), n: z.number() }))
-    .default([{ x: BUSH_X, n: BUSH_BERRIES }]),
-  fauna: z
-    .object({
-      hive: z.object({ x: z.number(), honey: z.number(), anger: z.number() }),
-      squirrel: z.object({
-        x: z.number(),
-        up: z.boolean(),
-        upUntil: z.number(),
-      }),
-      butterflies: z.array(z.object({ x: z.number() })),
-    })
-    .default({
-      hive: { x: HIVE_X, honey: 2, anger: 0 },
-      squirrel: { x: TREE_X, up: false, upUntil: 0 },
-      butterflies: BUTTERFLY_XS.map((x) => ({ x })),
+  shelters: z.array(open({ x: z.number(), integ: z.number() })).optional(),
+  patch: z.array(z.number()).optional(),
+  patchX: z.array(z.number()).optional(),
+  bushes: z.array(open({ x: z.number(), n: z.number() })).optional(),
+  fauna: open({
+    hive: open({ x: z.number(), honey: z.number(), anger: z.number() }),
+    squirrel: open({
+      x: z.number(),
+      up: z.boolean(),
+      upUntil: z.number(),
     }),
-  pos: z
-    .object({ board: z.number(), music: z.number(), vendor: z.number() })
+    butterflies: z.array(open({ x: z.number() })),
+  }).optional(),
+  pos: open({
+    board: z.number(),
+    music: z.number(),
+    vendor: z.number(),
+  }).optional(),
+  vendor: open({ stock: z.number() }).optional(),
+  musicUntil: z.number().optional(),
+});
+/**
+ * A prototype save for the import: the prototype's loader left a Kith's
+ * missing mind as it was and laid out a new garden for an older save, and so
+ * does the import.
+ */
+export const prototypeSave = prototypeWorld.extend({
+  shelters: prototypeWorld.shape.shelters
+    .unwrap()
+    .default([{ x: SHELTER_X, integ: 1 }]),
+  patch: prototypeWorld.shape.patch.unwrap().default([...CARROT_GROWTH]),
+  patchX: prototypeWorld.shape.patchX.unwrap().default([...CARROT_XS]),
+  bushes: prototypeWorld.shape.bushes
+    .unwrap()
+    .default([{ x: BUSH_X, n: BUSH_BERRIES }]),
+  fauna: prototypeWorld.shape.fauna.unwrap().default({
+    hive: { x: HIVE_X, honey: 2, anger: 0 },
+    squirrel: { x: TREE_X, up: false, upUntil: 0 },
+    butterflies: BUTTERFLY_XS.map((x) => ({ x })),
+  }),
+  pos: prototypeWorld.shape.pos
+    .unwrap()
     .default({ board: BOARD_X, music: MUSIC_X, vendor: FOOD_MACHINE_X }),
-  vendor: z.object({ stock: z.number() }).default({ stock: 3 }),
-  musicUntil: z.number().default(0),
+  vendor: prototypeWorld.shape.vendor.unwrap().default({ stock: 3 }),
+  musicUntil: prototypeWorld.shape.musicUntil.unwrap().default(0),
 });
 type PrototypeSave = z.infer<typeof prototypeSave>;
 
