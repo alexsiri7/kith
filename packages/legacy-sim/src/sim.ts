@@ -2239,36 +2239,38 @@ function socialStep(
             }
       }
     }
-  // bonding and eggs
-  if (ks.length < 6)
-    for (const a of ks)
-      for (const b of ks) {
-        if (
-          a.id >= b.id ||
-          a.stage !== 'adult' ||
-          b.stage !== 'adult' ||
-          a.asleep ||
-          b.asleep
-        )
-          continue;
-        if (Math.abs(a.x - b.x) > 70 || !content(a) || !content(b)) continue;
-        if (
-          a.parents.includes(b.id) ||
-          b.parents.includes(a.id) ||
-          (a.parents.length && a.parents.some((p) => b.parents.includes(p)))
-        )
-          continue;
-        const ra = kinRel(a, b),
-          rb = kinRel(b, a);
-        if (ra.affection < 0.55 || rb.affection < 0.55) continue;
-        if (
-          (a.lastEgg && T - a.lastEgg < 1.5 * DAY) ||
-          (b.lastEgg && T - b.lastEgg < 1.5 * DAY)
-        )
-          continue;
-        if (random(w) > dt / ((3 * HOUR) / (w.scale || 1))) continue;
-        layEgg(w, a, b, events);
-      }
+  // bonding and eggs: a garden holds six Kith at most, eggs included, as in the shop
+  let alive = w.kith.filter((k) => k.alive).length;
+  for (const a of ks)
+    for (const b of ks) {
+      if (alive >= 6) return;
+      if (
+        a.id >= b.id ||
+        a.stage !== 'adult' ||
+        b.stage !== 'adult' ||
+        a.asleep ||
+        b.asleep
+      )
+        continue;
+      if (Math.abs(a.x - b.x) > 70 || !content(a) || !content(b)) continue;
+      if (
+        a.parents.includes(b.id) ||
+        b.parents.includes(a.id) ||
+        (a.parents.length && a.parents.some((p) => b.parents.includes(p)))
+      )
+        continue;
+      const ra = kinRel(a, b),
+        rb = kinRel(b, a);
+      if (ra.affection < 0.55 || rb.affection < 0.55) continue;
+      if (
+        (a.lastEgg && T - a.lastEgg < 1.5 * DAY) ||
+        (b.lastEgg && T - b.lastEgg < 1.5 * DAY)
+      )
+        continue;
+      if (random(w) > dt / ((3 * HOUR) / (w.scale || 1))) continue;
+      layEgg(w, a, b, events);
+      alive++;
+    }
 }
 const EGG_NAMES = [
   'Pip',
