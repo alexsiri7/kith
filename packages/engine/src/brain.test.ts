@@ -642,6 +642,31 @@ describe('biases', () => {
     const done = run(first, 10_000).world;
     expect(mindOf(done, 'pip').biases).toEqual([]);
   });
+
+  it('spends a wish that wore off while the Kith was doing it', () => {
+    const world = garden(
+      { needs: needs({ bored: 0.1 }) },
+      { id: 'nettle', type: 'nettle', x: 1100 },
+    );
+    const wants: Command = {
+      type: 'setWants',
+      kith: 'pip',
+      wants: [{ verb: 'poke', target: 'nettle' }],
+    };
+    const first = run(world, 1000, 1000, away, [wants]).world;
+    const pip = mindOf(first, 'pip');
+    const biases = pip.biases.map((bias) => ({ ...bias, until: NOW }));
+    const wornOff = {
+      ...first,
+      entities: {
+        ...first.entities,
+        pip: { ...first.entities['pip']!, state: { ...pip, biases } },
+      },
+    };
+    expect(mindOf(wornOff, 'pip').act?.verb).toBe('poke');
+    const done = run(wornOff, 10_000).world;
+    expect(mindOf(done, 'pip').biases).toEqual([]);
+  });
 });
 
 describe('which bias applies', () => {
