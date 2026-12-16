@@ -1,10 +1,49 @@
 import { mindOf, selfOf, withMind, type Self } from './brain.js';
 import type { Wish } from './command.js';
 import type { VerbId } from './entity.js';
-import type { Bias } from './mind.js';
+import type { Bias, Mind } from './mind.js';
 import type { Registry } from './registry.js';
 import type { Target } from './target.js';
 import { type EntityId, type World } from './world.js';
+
+export type BiasSource = NonNullable<Bias['from']>;
+
+/** Whether `bias` aims at `verb` on `target`: same verb, and any target or that one. */
+export function aims(
+  bias: Bias,
+  verb: VerbId,
+  target: EntityId | null | undefined,
+): boolean {
+  return (
+    bias.verb === verb && (bias.target === undefined || bias.target === target)
+  );
+}
+
+/** Whether `bias` is live at `now` and aims at `verb` on `target`. */
+export function biasApplies(
+  bias: Bias,
+  now: number,
+  verb: VerbId,
+  target: EntityId | null | undefined,
+): boolean {
+  return bias.until > now && aims(bias, verb, target);
+}
+
+/** The first live bias steering the act under way, of source `from` when given. */
+export function steeringBias(
+  mind: Pick<Mind, 'act' | 'biases'>,
+  now: number,
+  from?: BiasSource,
+): Bias | undefined {
+  const { act } = mind;
+  if (act === null) return undefined;
+  const aimed = act.target?.kind === 'entity' ? act.target.id : undefined;
+  return mind.biases.find(
+    (bias) =>
+      (from === undefined || bias.from === from) &&
+      biasApplies(bias, now, act.verb, aimed),
+  );
+}
 
 function addBiases(
   world: World,
@@ -36,6 +75,7 @@ export function intend(
       ...('id' in target && { target: target.id }),
       until: world.clock.simTime + ms,
       strength,
+      from: 'cortex',
     },
   ]);
 }
@@ -53,6 +93,7 @@ export function urge(
     readonly target?: EntityId;
     readonly ms: number;
     readonly strength: number;
+    readonly from: 'command' | 'urge';
   },
 ): World {
   const self = selfOf(world, registry, id);
@@ -64,6 +105,7 @@ export function urge(
       ...(bias.target !== undefined && { target: bias.target }),
       until: now + bias.ms,
       strength: bias.strength,
+      from: bias.from,
     },
   ]);
   const { act } = mindOf(world, id);
@@ -94,6 +136,7 @@ export function wish(
       until,
       strength,
       wish: true as const,
+      from: 'wish' as const,
     })),
   );
 }

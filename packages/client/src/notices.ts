@@ -7,7 +7,6 @@ import {
   type EntityId,
   type GameEvent,
   type Registry,
-  type VerbId,
   type World,
 } from '@kith/engine';
 import { habitText, kithIds, kithOf, typeNoun } from './labels.js';
@@ -27,12 +26,6 @@ export type Dialog =
       readonly cause: string;
     }
   | { readonly kind: 'homecoming'; readonly summary: AwaySummary };
-
-/** A command the player gave that a Kith obeyed, until it wears off (sim ms). */
-export interface Asked {
-  readonly verb: VerbId;
-  readonly until: number;
-}
 
 function toastFor(
   world: World,
@@ -93,13 +86,7 @@ export class Notices {
   private readonly known = new Set<EntityId>();
   /** By `kith:zoneType`, whether it stopped at that zone's bank when last seen. */
   private readonly feared = new Map<string, boolean>();
-  private readonly obeyed = new Map<EntityId, Asked>();
   private readonly died = new Map<EntityId, string>();
-
-  /** The commands each Kith obeyed. */
-  get asked(): ReadonlyMap<EntityId, Asked> {
-    return this.obeyed;
-  }
 
   /** What each Kith that died while watched died of. */
   get causes(): ReadonlyMap<EntityId, string> {
@@ -113,7 +100,6 @@ export class Notices {
     this.dialogs = [];
     this.known.clear();
     this.feared.clear();
-    this.obeyed.clear();
     this.died.clear();
     for (const id of kithIds(world, registry)) this.known.add(id);
     this.fearsOf(world, registry, 0);
@@ -129,14 +115,6 @@ export class Notices {
     for (const event of events) {
       const text = toastFor(world, registry, event);
       if (text !== null) this.toast(text, now);
-      const actor = world.entities[event.actor];
-      const language = actor && registry.types.get(actor.type)?.language;
-      if (event.type === 'understood' && event.obeyed && language) {
-        this.obeyed.set(event.actor, {
-          verb: event.verb,
-          until: world.clock.simTime + language.obey.ms,
-        });
-      }
     }
     this.newcomers(world, registry, events);
     this.fearsOf(world, registry, now);

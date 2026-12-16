@@ -209,6 +209,8 @@ const bias = z.object({
   strength: z.number(),
   /** Wishes are spent by doing them. */
   wish: z.literal(true).exactOptional(),
+  /** Where it came from; unset on an affordance's and on those saved before. */
+  from: z.enum(['command', 'wish', 'cortex', 'urge']).exactOptional(),
 });
 
 /**

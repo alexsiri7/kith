@@ -607,7 +607,9 @@ describe('commands', () => {
     ]);
     expect(yes.world.rng).toEqual(sure.rng);
     expect(stateOf(yes.world)).toMatchObject({
-      biases: [{ verb: 'eat', until: NOW + 30_000, strength: 1.5 }],
+      biases: [
+        { verb: 'eat', until: NOW + 30_000, strength: 1.5, from: 'command' },
+      ],
       act: { ...act, done: true, until: NOW },
       asleep: false,
     });

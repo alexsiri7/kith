@@ -3,18 +3,27 @@ import { z } from 'zod';
 import type { AffordanceDef } from './affordance.js';
 import { aurasReaching } from './aura.js';
 import {
+  aims,
   attend,
+  biasApplies,
   decide,
   feedback,
   intend,
   mindOf,
+  steeringBias,
   think,
   wish,
 } from './brain.js';
 import type { Command } from './command.js';
 import { createEntity, type EntityInit, type EntityType } from './entity.js';
 import type { GameEvent } from './event.js';
-import { mindShape, type Mind, type MindDef } from './mind.js';
+import {
+  mindShape,
+  type Act,
+  type Bias,
+  type Mind,
+  type MindDef,
+} from './mind.js';
 import { createRegistry } from './registry.js';
 import { step, type Presence, type StepContext } from './step.js';
 import type { Target } from './target.js';
@@ -608,6 +617,11 @@ describe('biases', () => {
     expect(targets({ kind: 'zone', id: 'pond' })).toEqual(['pond']);
     expect(targets({ kind: 'entity', id: 'pond' })).toEqual(['pond']);
     expect(targets({ kind: 'player' })).toEqual([undefined]);
+    const pond = intend(world, registry, 'pip', 'poke', {
+      kind: 'zone',
+      id: 'pond',
+    });
+    expect(mindOf(pond, 'pip').biases).toMatchObject([{ from: 'cortex' }]);
   });
 
   it('spends a wish once the Kith has done it', () => {
@@ -622,11 +636,81 @@ describe('biases', () => {
     };
     const first = run(world, 1000, 1000, away, [wants]).world;
     expect(mindOf(first, 'pip').biases).toMatchObject([
-      { verb: 'poke', target: 'nettle', wish: true },
+      { verb: 'poke', target: 'nettle', wish: true, from: 'wish' },
     ]);
     expect(mindOf(first, 'pip').act?.verb).toBe('poke');
     const done = run(first, 10_000).world;
     expect(mindOf(done, 'pip').biases).toEqual([]);
+  });
+
+  it('spends a wish that wore off while the Kith was doing it', () => {
+    const world = garden(
+      { needs: needs({ bored: 0.1 }) },
+      { id: 'nettle', type: 'nettle', x: 1100 },
+    );
+    const wants: Command = {
+      type: 'setWants',
+      kith: 'pip',
+      wants: [{ verb: 'poke', target: 'nettle' }],
+    };
+    const first = run(world, 1000, 1000, away, [wants]).world;
+    const pip = mindOf(first, 'pip');
+    const biases = pip.biases.map((bias) => ({ ...bias, until: NOW }));
+    const wornOff = {
+      ...first,
+      entities: {
+        ...first.entities,
+        pip: { ...first.entities['pip']!, state: { ...pip, biases } },
+      },
+    };
+    expect(mindOf(wornOff, 'pip').act?.verb).toBe('poke');
+    const done = run(wornOff, 10_000).world;
+    expect(mindOf(done, 'pip').biases).toEqual([]);
+  });
+});
+
+describe('which bias applies', () => {
+  const NOW = 1_000;
+  const live: Bias = { verb: 'play', until: NOW + 1, strength: 1 };
+
+  it('applies a live bias on the verb, on any target or the one aimed at', () => {
+    expect(biasApplies(live, NOW, 'play', 'ball')).toBe(true);
+    expect(biasApplies(live, NOW, 'play', undefined)).toBe(true);
+    const aimed = { ...live, target: 'ball' };
+    expect(biasApplies(aimed, NOW, 'play', 'ball')).toBe(true);
+    expect(biasApplies(aimed, NOW, 'play', 'doll')).toBe(false);
+    expect(biasApplies(live, NOW, 'eat', 'ball')).toBe(false);
+    expect(biasApplies({ ...live, until: NOW }, NOW, 'play', 'ball')).toBe(
+      false,
+    );
+  });
+
+  it('still aims once it has worn off', () => {
+    expect(aims({ ...live, until: NOW - 1 }, 'play', 'ball')).toBe(true);
+    expect(aims({ ...live, target: 'doll' }, 'play', 'ball')).toBe(false);
+  });
+
+  it('finds the first live bias steering the act, of a source when asked', () => {
+    const act: Act = {
+      verb: 'play',
+      target: { kind: 'entity', id: 'ball' },
+      type: 'ball',
+      category: 'toy',
+      need: 'bored',
+      before: {},
+      until: NOW + 1,
+      tx: 0,
+      engagedUntil: null,
+      done: false,
+    };
+    const urged: Bias = { ...live, from: 'urge' };
+    const command: Bias = { ...live, from: 'command' };
+    const elsewhere: Bias = { ...live, target: 'doll', from: 'command' };
+    const biases = [elsewhere, urged, command];
+    expect(steeringBias({ act, biases }, NOW)).toBe(urged);
+    expect(steeringBias({ act, biases }, NOW, 'command')).toBe(command);
+    expect(steeringBias({ act, biases }, NOW, 'wish')).toBeUndefined();
+    expect(steeringBias({ act: null, biases }, NOW)).toBeUndefined();
   });
 });
 

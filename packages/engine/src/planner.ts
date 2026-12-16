@@ -681,6 +681,7 @@ function arrive(
         verb: def.feed.verb,
         ms: lead.ms,
         strength: lead.strength,
+        from: 'urge',
       });
       said(self, def.say.food, events);
       world = teachWord(
@@ -752,6 +753,7 @@ function arrive(
       world = urge(world, registry, task.kith, {
         ...shelter.bias,
         target: task.shelter,
+        from: 'urge',
       });
       said(self, def.say.home, events);
       world = teachWord(

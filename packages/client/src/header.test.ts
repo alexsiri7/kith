@@ -11,9 +11,6 @@ import {
   wishReason,
 } from './header.js';
 import { kithOf } from './labels.js';
-import type { Asked } from './notices.js';
-
-const NONE = new Map<string, Asked>();
 
 /** Pip off to play with the ball, hungry or not when it chose to. */
 const playing = (before = 0.6): Act => ({
@@ -74,8 +71,7 @@ describe('the header', () => {
 });
 
 describe('the why line', () => {
-  const why = (world: World, asked = NONE) =>
-    whyLine(world, registry, 'Pip', asked).text;
+  const why = (world: World) => whyLine(world, registry, 'Pip').text;
 
   it('leads from the need to the act', () => {
     expect(why(pip({ act: playing() }))).toBe('bored → playing with the ball');
@@ -102,7 +98,7 @@ describe('the why line', () => {
     expect(
       why(pip({ inZone: { zone: 'river', from: -1, until: NOON + 1000 } })),
     ).toBe('scared, soaked → trying to get out');
-    expect(whyLine(pip({ stage: 'egg' }), registry, 'Pip', NONE)).toEqual({
+    expect(whyLine(pip({ stage: 'egg' }), registry, 'Pip')).toEqual({
       name: null,
       text: 'Pip is still an egg.',
     });
@@ -137,26 +133,33 @@ describe('the why line', () => {
   });
 
   it('says you asked when the player’s command steers it, else Tock', () => {
-    const world = biased({});
-    const asked = new Map([['Pip', { verb: 'play', until: NOON + 60_000 }]]);
-    expect(why(world, asked)).toBe('bored, you asked → playing with the ball');
-    expect(why(world)).toBe('Tock said so → playing with the ball');
-    expect(why(biased({ strength: 2, until: NOON - 1 }))).toBe(
+    expect(why(biased({ from: 'command' }))).toBe(
+      'bored, you asked → playing with the ball',
+    );
+    expect(why(biased({ from: 'urge' }))).toBe(
+      'Tock said so → playing with the ball',
+    );
+    expect(why(biased({}))).toBe('Tock said so → playing with the ball');
+    expect(why(biased({ from: 'command', until: NOON }))).toBe(
       'bored → playing with the ball',
     );
   });
 
-  it('says you asked only for the act asked for, while it lasts', () => {
-    const world = biased({});
-    const otherVerb = new Map([['Pip', { verb: 'eat', until: NOON + 60_000 }]]);
-    expect(why(world, otherVerb)).toBe('Tock said so → playing with the ball');
-    const wornOff = new Map([['Pip', { verb: 'play', until: NOON }]]);
-    expect(why(world, wornOff)).toBe('Tock said so → playing with the ball');
+  it('says you asked only for the act asked for', () => {
+    const urged = { verb: 'play', until: NOON + 60_000, strength: 1.5 };
+    const command = { ...urged, from: 'command' };
+    expect(
+      why(
+        pip({ act: playing(), biases: [urged, { ...command, verb: 'eat' }] }),
+      ),
+    ).toBe('Tock said so → playing with the ball');
+    expect(why(pip({ act: playing(), biases: [urged, command] }))).toBe(
+      'bored, you asked → playing with the ball',
+    );
   });
 
   it('is not steered by a bias aimed at something else', () => {
-    const asked = new Map([['Pip', { verb: 'play', until: NOON + 60_000 }]]);
-    expect(why(biased({ target: 'doll' }), asked)).toBe(
+    expect(why(biased({ from: 'command', target: 'doll' }))).toBe(
       'bored → playing with the ball',
     );
   });

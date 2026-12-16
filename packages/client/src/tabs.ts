@@ -26,12 +26,10 @@ import {
   whenText,
   type KithState,
 } from './labels.js';
-import type { Asked } from './notices.js';
 import { pictureOf } from './pictures.js';
 
 /** What a panel reads beyond the world. */
 export interface PanelContext {
-  readonly asked: ReadonlyMap<EntityId, Asked>;
   /** How many times real time the garden runs. */
   readonly speed: number;
 }
@@ -401,7 +399,6 @@ export function brain(
   world: World,
   registry: Registry,
   id: EntityId | null,
-  ctx: PanelContext,
 ): Block[] {
   const kith = kithOf(world, registry, id);
   const entity = id === null ? undefined : world.entities[id];
@@ -418,7 +415,7 @@ export function brain(
     ([other]) => other in world.entities,
   );
   return [
-    { kind: 'why', why: whyLine(world, registry, id, ctx.asked) },
+    { kind: 'why', why: whyLine(world, registry, id) },
     heading('Last decision'),
     lastDecision(world, kith),
     heading('Habits it has formed'),
@@ -541,7 +538,7 @@ export function panelOf(
     case 'mind':
       return mind(world, registry, id);
     case 'brain':
-      return brain(world, registry, id, ctx);
+      return brain(world, registry, id);
     case 'memories':
       return memories(world);
     case 'time':

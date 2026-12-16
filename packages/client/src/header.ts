@@ -1,4 +1,10 @@
-import type { Bias, EntityId, Registry, World } from '@kith/engine';
+import {
+  steeringBias,
+  type Bias,
+  type EntityId,
+  type Registry,
+  type World,
+} from '@kith/engine';
 import type { Why } from './blocks.js';
 import {
   ageOf,
@@ -12,7 +18,6 @@ import {
   stageWord,
   type KithState,
 } from './labels.js';
-import type { Asked } from './notices.js';
 import { kithHue } from './sprites/kith.js';
 
 export interface Header {
@@ -99,19 +104,6 @@ export function wishReason(
   return 'it wants to';
 }
 
-/** The live bias that steers the act under way, if any. */
-function steeringBias(kith: KithState, now: number): Bias | undefined {
-  const { act } = kith;
-  if (act === null) return undefined;
-  const aimed = act.target?.kind === 'entity' ? act.target.id : undefined;
-  return kith.biases.find(
-    (bias) =>
-      bias.until > now &&
-      bias.verb === act.verb &&
-      (bias.target === undefined || bias.target === aimed),
-  );
-}
-
 /**
  * The prototype's "why" line: what moves a Kith, and what it does about it.
  * A bias the player's command added reads "you asked", a wish reads its
@@ -121,7 +113,6 @@ export function whyLine(
   world: World,
   registry: Registry,
   id: EntityId | null,
-  asked: ReadonlyMap<EntityId, Asked>,
 ): Why {
   const kith = kithOf(world, registry, id);
   if (kith === null || id === null) return { name: null, text: '' };
@@ -151,12 +142,7 @@ export function whyLine(
     const reason = wishReason(world, registry, kith, bias);
     return { name, text: `content, ${feel} → ${doing} “${reason}”` };
   }
-  const command = asked.get(id);
-  if (
-    command !== undefined &&
-    command.until > now &&
-    command.verb === act.verb
-  ) {
+  if (steeringBias(kith, now, 'command') !== undefined) {
     return { name, text: `${mood}, you asked → ${doing}` };
   }
   return {

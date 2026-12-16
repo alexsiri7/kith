@@ -8,6 +8,7 @@ import { nextFloat } from './rng.js';
 import type { Presence } from './step.js';
 import type { Target } from './target.js';
 import { clamp } from './clamp.js';
+import { biasApplies } from './biases.js';
 import {
   rollBehaviour,
   withEntity,
@@ -44,7 +45,7 @@ function wishedFor(
   target: EntityId,
 ): boolean {
   return mind.biases.some(
-    (bias) => bias.until > now && bias.verb === verb && bias.target === target,
+    (bias) => bias.target === target && biasApplies(bias, now, verb, target),
   );
 }
 
