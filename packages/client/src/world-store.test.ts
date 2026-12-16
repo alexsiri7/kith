@@ -100,6 +100,11 @@ describe('openWorldStore falling back to localStorage', () => {
     expect(await (await opened(env)).load()).toEqual(WORLD);
   });
 
+  it('has nothing to restore before the first save', async () => {
+    const { env } = browser(undefined);
+    expect(await (await opened(env)).load()).toBeUndefined();
+  });
+
   it('forgets the world on start over', async () => {
     const { env, storage } = browser(undefined);
     const store = await opened(env);

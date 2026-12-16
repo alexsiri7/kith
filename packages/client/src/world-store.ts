@@ -46,7 +46,7 @@ function transact<T>(
   return Promise.all([result, done]).then(([value]) => value);
 }
 
-export class IndexedDbWorldStore implements WorldStore {
+class IndexedDbWorldStore implements WorldStore {
   private constructor(
     private readonly db: IDBDatabase,
     private readonly registry: Registry,
@@ -81,7 +81,7 @@ export class IndexedDbWorldStore implements WorldStore {
   }
 }
 
-export class LocalStorageWorldStore implements WorldStore {
+class LocalStorageWorldStore implements WorldStore {
   constructor(
     private readonly storage: Storage,
     private readonly registry: Registry,
