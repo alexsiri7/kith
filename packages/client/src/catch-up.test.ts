@@ -40,4 +40,28 @@ describe('catchUpOnOpen', () => {
       days * DAY_MS * GARDEN_TIME_SCALE,
     );
   });
+
+  it('does not show the homecoming overlay right at the threshold', () => {
+    // 200_000 real ms * GARDEN_TIME_SCALE (6) = 1_200_000 sim ms, the threshold itself.
+    const caught = catchUpOnOpen(WORLD, registry, NOW, NOW + 200_000);
+    expect(caught!.homecoming).toBe(false);
+  });
+
+  it('shows the homecoming overlay one sim ms past the threshold', () => {
+    const caught = catchUpOnOpen(WORLD, registry, NOW, NOW + 200_001);
+    expect(caught!.homecoming).toBe(true);
+  });
+
+  it('has nothing to catch up for a corrupted timestamp', () => {
+    expect(catchUpOnOpen(WORLD, registry, NaN, NOW)).toBeNull();
+  });
+
+  it('caps how long an absence it simulates, so a page load cannot hang', () => {
+    const days = 400;
+    const caught = catchUpOnOpen(WORLD, registry, NOW, NOW + days * DAY_MS);
+    expect(caught).not.toBeNull();
+    expect(caught!.world.clock.simTime - WORLD.clock.simTime).toBe(
+      7 * DAY_MS * GARDEN_TIME_SCALE,
+    );
+  }, 15_000);
 });

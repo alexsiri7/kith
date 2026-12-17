@@ -71,6 +71,21 @@ async function opened(env: StorageEnv) {
   return store;
 }
 
+/** Writes `WORLD_KEY` directly, as a save from before `LAST_SEEN_KEY` existed left it. */
+function putWorldOnly(indexedDB: IDBFactory, world: unknown): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const opening = indexedDB.open('kith-next', 1);
+    opening.onupgradeneeded = () => opening.result.createObjectStore('worlds');
+    opening.onerror = () => reject(opening.error);
+    opening.onsuccess = () => {
+      const tx = opening.result.transaction('worlds', 'readwrite');
+      tx.objectStore('worlds').put(world, 'garden');
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    };
+  });
+}
+
 describe('openWorldStore with IndexedDB', () => {
   it('restores the saved world after a reload', async () => {
     const { env, storage } = browser(new IDBFactory());
@@ -86,6 +101,17 @@ describe('openWorldStore with IndexedDB', () => {
   it('has nothing to restore before the first save', async () => {
     const { env } = browser(new IDBFactory());
     expect(await (await opened(env)).load()).toBeUndefined();
+  });
+
+  it('treats a save from before this existed as having nothing to catch up', async () => {
+    const indexedDB = new IDBFactory();
+    await putWorldOnly(indexedDB, serialiseWorld(WORLD));
+    const { env } = browser(indexedDB);
+
+    expect(await (await opened(env)).load()).toEqual({
+      world: WORLD,
+      lastSeenMs: undefined,
+    });
   });
 
   it('forgets the world on start over', async () => {

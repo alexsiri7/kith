@@ -124,8 +124,11 @@ class LocalStorageWorldStore implements WorldStore {
   }
 
   async save(world: World, lastSeenMs: number): Promise<void> {
-    this.storage.setItem(STORAGE_KEY, serialiseWorld(world));
+    // Written first: if the world write then fails (e.g. quota), the stored
+    // world stays paired with an old lastSeenMs, undercounting the next
+    // catch-up rather than replaying an already-lived stretch twice.
     this.storage.setItem(LAST_SEEN_STORAGE_KEY, String(lastSeenMs));
+    this.storage.setItem(STORAGE_KEY, serialiseWorld(world));
   }
 
   async clear(): Promise<void> {

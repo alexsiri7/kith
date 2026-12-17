@@ -81,7 +81,7 @@ const host: PageHost = {
     const away = realToSimMs(world.clock, hours * HOUR_MS);
     const result = catchUp(world, registry, since + away);
     world = result.world;
-    notices.caughtUp(world, registry, result.events, since);
+    notices.caughtUp(world, registry, result.events, since, true);
   },
   setSpeed(times) {
     speed = times;
@@ -227,9 +227,13 @@ async function restore(): Promise<void> {
   const caught = catchUpOnOpen(saved.world, registry, saved.lastSeenMs, now);
   if (caught !== null) {
     world = caught.world;
-    if (caught.homecoming) {
-      notices.caughtUp(world, registry, caught.events, caught.since);
-    }
+    notices.caughtUp(
+      world,
+      registry,
+      caught.events,
+      caught.since,
+      caught.homecoming,
+    );
   }
 }
 
@@ -238,7 +242,10 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') persist();
 });
 window.addEventListener('pagehide', persist);
-setInterval(persist, SAVE_MS);
+/** Not while hidden: the world stops advancing then, so there is nothing new to save. */
+setInterval(() => {
+  if (document.visibilityState === 'visible') persist();
+}, SAVE_MS);
 resize();
 void restore();
 requestAnimationFrame(frame);
