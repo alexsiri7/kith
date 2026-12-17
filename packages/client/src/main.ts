@@ -15,7 +15,12 @@ import { Presentation, SPEECH_MS } from './presentation.js';
 import { render, sceneOf } from './renderer.js';
 import './style.css';
 import { VIEW_H, VIEW_W } from './view.js';
-import { openWorldStore, type WorldStore } from './world-store.js';
+import {
+  openWorldStore,
+  restoreWorld,
+  type StorageEnv,
+  type WorldStore,
+} from './world-store.js';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#world');
 const ctx = canvas?.getContext('2d');
@@ -196,18 +201,19 @@ talk.addEventListener('submit', (e) => {
 
 /** Opens the browser's saved garden, or the intro when there is none to restore. */
 async function restore(): Promise<void> {
-  store = await openWorldStore(
-    {
-      indexedDB: globalThis.indexedDB,
-      localStorage: () => window.localStorage,
-    },
-    registry,
-  );
+  const env: StorageEnv = {
+    indexedDB: globalThis.indexedDB,
+    localStorage: () => window.localStorage,
+  };
+  store = await openWorldStore(env, registry);
   if (store === null) console.warn('Kith cannot save here: storage is blocked');
-  const saved = await store?.load().catch((e: unknown) => {
-    console.error('Kith could not restore the garden', e);
-    return undefined;
-  });
+  const saved =
+    store === null
+      ? undefined
+      : await restoreWorld(store, env, registry).catch((e: unknown) => {
+          console.error('Kith could not restore the garden', e);
+          return undefined;
+        });
   if (saved === undefined) page.showIntro();
   else enter(saved);
 }
