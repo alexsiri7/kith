@@ -2,9 +2,9 @@
 created: '2026-09-30'
 github_issue: 17
 id: '002'
-status: idea
+status: done
 title: Playable web client on the new engine, with prototype feature parity
-updated: '2026-09-30'
+updated: '2026-12-18'
 ---
 
 ## Why
