@@ -127,7 +127,7 @@ describe('toasts', () => {
   it('are not raised by time caught up on, which welcomes the player back', () => {
     const notices = started();
     const events: GameEvent[] = [{ type: 'hatch', actor: 'Pip' }];
-    notices.caughtUp(WORLD, registry, events, NOON - 3_600_000);
+    notices.caughtUp(WORLD, registry, events, NOON - 3_600_000, true);
     expect(notices.current(0)).toBeNull();
     expect(notices.nextDialog()).toMatchObject({ kind: 'homecoming' });
   });
@@ -135,9 +135,15 @@ describe('toasts', () => {
   it('keep a wariness learned while away untold, then and on return', () => {
     const notices = started();
     const wary = withState(WORLD, 'Pip', { opinions: { river: -1 } });
-    notices.caughtUp(wary, registry, [], NOON - 3_600_000);
+    notices.caughtUp(wary, registry, [], NOON - 3_600_000, true);
     notices.observe(wary, registry, [], 0);
     expect(notices.current(0)).toBeNull();
+  });
+
+  it('does not welcome the player back for a stretch too short to mention', () => {
+    const notices = started();
+    notices.caughtUp(WORLD, registry, [], NOON - 3_600_000, false);
+    expect(notices.nextDialog()).toBeNull();
   });
 });
 
@@ -156,7 +162,7 @@ describe('dialogs', () => {
   it('mourn each death with its cause, before the homecoming it came in', () => {
     const notices = started();
     const died: GameEvent = { type: 'died', actor: 'Moss', cause: 'cold' };
-    notices.caughtUp(withEgg(WORLD), registry, [died], 0);
+    notices.caughtUp(withEgg(WORLD), registry, [died], 0, true);
     expect(notices.causes.get('Moss')).toBe('cold');
     const asked = [];
     for (let d = notices.nextDialog(); d !== null; d = notices.nextDialog()) {
@@ -164,6 +170,19 @@ describe('dialogs', () => {
       notices.closeDialog();
     }
     expect(asked).toEqual(['memorial', 'eggName', 'homecoming']);
+  });
+
+  it('mourns a death even in a stretch too short for the homecoming overlay', () => {
+    const notices = started();
+    const died: GameEvent = { type: 'died', actor: 'Moss', cause: 'cold' };
+    notices.caughtUp(withEgg(WORLD), registry, [died], 0, false);
+    expect(notices.causes.get('Moss')).toBe('cold');
+    const asked = [];
+    for (let d = notices.nextDialog(); d !== null; d = notices.nextDialog()) {
+      asked.push(d.kind);
+      notices.closeDialog();
+    }
+    expect(asked).toEqual(['memorial', 'eggName']);
   });
 
   it('ask the player’s own questions after those already waiting', () => {

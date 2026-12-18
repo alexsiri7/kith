@@ -120,19 +120,26 @@ export class Notices {
     this.fearsOf(world, registry, now);
   }
 
-  /** Takes in a stretch the garden caught up on, then welcomes the player back. */
+  /**
+   * Takes in a stretch the garden caught up on: mourns deaths and asks for
+   * new eggs' names regardless of how long the stretch was, and welcomes the
+   * player back with the homecoming overlay only when `homecoming` is true.
+   */
   caughtUp(
     world: World,
     registry: Registry,
     events: readonly GameEvent[],
     since: number,
+    homecoming: boolean,
   ): void {
     this.newcomers(world, registry, events);
     this.fearsOf(world, registry, null);
-    this.dialogs.push({
-      kind: 'homecoming',
-      summary: awaySummary(world, events, since),
-    });
+    if (homecoming) {
+      this.dialogs.push({
+        kind: 'homecoming',
+        summary: awaySummary(world, events, since),
+      });
+    }
   }
 
   toast(text: string, now: number): void {

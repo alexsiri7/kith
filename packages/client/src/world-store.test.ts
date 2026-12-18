@@ -1,11 +1,17 @@
 import { registry } from '@kith/content';
-import { addCoins, type Language, type Mind } from '@kith/engine';
+import {
+  addCoins,
+  serialiseWorld,
+  type Language,
+  type Mind,
+} from '@kith/engine';
 import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it, vi } from 'vitest';
 import { fixture } from './fixture-worlds.js';
 import prototypeSave from '../../content/src/prototype-v22.fixture.json?raw';
 import {
   IMPORTED_KEY,
+  LAST_SEEN_STORAGE_KEY,
   openWorldStore,
   PROTOTYPE_KEY,
   restoreWorld,
@@ -15,6 +21,7 @@ import {
 } from './world-store.js';
 
 const WORLD = fixture();
+const NOW = 1_700_000_000_000;
 
 class MemoryStorage implements Storage {
   private readonly items = new Map<string, string>();
@@ -64,12 +71,30 @@ async function opened(env: StorageEnv) {
   return store;
 }
 
+/** Writes `WORLD_KEY` directly, as a save from before `LAST_SEEN_KEY` existed left it. */
+function putWorldOnly(indexedDB: IDBFactory, world: unknown): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const opening = indexedDB.open('kith-next', 1);
+    opening.onupgradeneeded = () => opening.result.createObjectStore('worlds');
+    opening.onerror = () => reject(opening.error);
+    opening.onsuccess = () => {
+      const tx = opening.result.transaction('worlds', 'readwrite');
+      tx.objectStore('worlds').put(world, 'garden');
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    };
+  });
+}
+
 describe('openWorldStore with IndexedDB', () => {
   it('restores the saved world after a reload', async () => {
     const { env, storage } = browser(new IDBFactory());
-    await (await opened(env)).save(WORLD);
+    await (await opened(env)).save(WORLD, NOW);
 
-    expect(await (await opened(env)).load()).toEqual(WORLD);
+    expect(await (await opened(env)).load()).toEqual({
+      world: WORLD,
+      lastSeenMs: NOW,
+    });
     expect(storage.length).toBe(0);
   });
 
@@ -78,10 +103,21 @@ describe('openWorldStore with IndexedDB', () => {
     expect(await (await opened(env)).load()).toBeUndefined();
   });
 
+  it('treats a save from before this existed as having nothing to catch up', async () => {
+    const indexedDB = new IDBFactory();
+    await putWorldOnly(indexedDB, serialiseWorld(WORLD));
+    const { env } = browser(indexedDB);
+
+    expect(await (await opened(env)).load()).toEqual({
+      world: WORLD,
+      lastSeenMs: undefined,
+    });
+  });
+
   it('forgets the world on start over', async () => {
     const { env } = browser(new IDBFactory());
     const store = await opened(env);
-    await store.save(WORLD);
+    await store.save(WORLD, NOW);
     await store.clear();
 
     expect(await (await opened(env)).load()).toBeUndefined();
@@ -91,9 +127,12 @@ describe('openWorldStore with IndexedDB', () => {
     const { env } = browser(new IDBFactory());
     const store = await opened(env);
     const later = addCoins(WORLD, 7);
-    await Promise.all([store.save(WORLD), store.save(later)]);
+    await Promise.all([store.save(WORLD, NOW), store.save(later, NOW + 1_000)]);
 
-    expect(await (await opened(env)).load()).toEqual(later);
+    expect(await (await opened(env)).load()).toEqual({
+      world: later,
+      lastSeenMs: NOW + 1_000,
+    });
   });
 });
 
@@ -103,10 +142,13 @@ describe('openWorldStore falling back to localStorage', () => {
     ['IndexedDB refuses to open', refusing],
   ])('restores the saved world when %s', async (_, indexedDB) => {
     const { env, storage } = browser(indexedDB);
-    await (await opened(env)).save(WORLD);
+    await (await opened(env)).save(WORLD, NOW);
 
     expect(storage.getItem(STORAGE_KEY)).not.toBeNull();
-    expect(await (await opened(env)).load()).toEqual(WORLD);
+    expect(await (await opened(env)).load()).toEqual({
+      world: WORLD,
+      lastSeenMs: NOW,
+    });
   });
 
   it('has nothing to restore before the first save', async () => {
@@ -117,10 +159,11 @@ describe('openWorldStore falling back to localStorage', () => {
   it('forgets the world on start over', async () => {
     const { env, storage } = browser(undefined);
     const store = await opened(env);
-    await store.save(WORLD);
+    await store.save(WORLD, NOW);
     await store.clear();
 
     expect(storage.getItem(STORAGE_KEY)).toBeNull();
+    expect(storage.getItem(LAST_SEEN_STORAGE_KEY)).toBeNull();
   });
 
   it('keeps nothing when the browser blocks storage too', async () => {
@@ -139,11 +182,21 @@ describe('openWorldStore falling back to localStorage', () => {
 
     await expect((await opened(env)).load()).rejects.toThrow();
   });
+
+  it('treats a save from before this existed as having nothing to catch up', async () => {
+    const { env, storage } = browser(undefined);
+    storage.setItem(STORAGE_KEY, serialiseWorld(WORLD));
+
+    expect(await (await opened(env)).load()).toEqual({
+      world: WORLD,
+      lastSeenMs: undefined,
+    });
+  });
 });
 
 describe('restoreWorld from the v2.2 prototype', () => {
   const restored = (env: StorageEnv) =>
-    opened(env).then((store) => restoreWorld(store, env, registry));
+    opened(env).then((store) => restoreWorld(store, env, registry, NOW));
 
   it.each([
     ['IndexedDB', new IDBFactory()],
@@ -152,10 +205,9 @@ describe('restoreWorld from the v2.2 prototype', () => {
     const { env, storage } = browser(indexedDB);
     storage.setItem(PROTOTYPE_KEY, prototypeSave);
 
-    const world = await restored(env);
-    const kith = Object.values(world!.entities).filter(
-      (e) => e.type === 'kith',
-    );
+    const saved = await restored(env);
+    const world = saved!.world;
+    const kith = Object.values(world.entities).filter((e) => e.type === 'kith');
     expect(kith.map((k) => (k.state as { name: string }).name)).toEqual([
       'Pip',
       'Moss',
@@ -163,22 +215,26 @@ describe('restoreWorld from the v2.2 prototype', () => {
     const pip = kith[0]!.state as Mind & Language;
     expect(Object.keys(pip.lexicon)).toEqual(['bees', 'no']);
     expect(pip.needs).toEqual(JSON.parse(prototypeSave).kith[0].d);
-    expect(world!.player.name).toBe('Alex');
-    expect(Object.values(world!.entities).map((e) => e.type)).toEqual(
+    expect(world.player.name).toBe('Alex');
+    expect(Object.values(world.entities).map((e) => e.type)).toEqual(
       expect.arrayContaining(['ball', 'shelter', 'beehive', 'river', 'tock']),
     );
-    expect(await (await opened(env)).load()).toEqual(world);
+    expect(saved).toEqual({ world, lastSeenMs: NOW });
+    expect(await (await opened(env)).load()).toEqual(saved);
     expect(storage.getItem(PROTOTYPE_KEY)).toBe(prototypeSave);
   });
 
   it('imports once: a second restore keeps the garden as played since', async () => {
     const { env, storage } = browser(new IDBFactory());
     storage.setItem(PROTOTYPE_KEY, prototypeSave);
-    const imported = (await restored(env))!;
+    const imported = (await restored(env))!.world;
     const played = addCoins(imported, 7);
-    await (await opened(env)).save(played);
+    await (await opened(env)).save(played, NOW + 1_000);
 
-    expect(await restored(env)).toEqual(played);
+    expect(await restored(env)).toEqual({
+      world: played,
+      lastSeenMs: NOW + 1_000,
+    });
   });
 
   it('does not bring the prototype garden back after starting over', async () => {
@@ -192,10 +248,10 @@ describe('restoreWorld from the v2.2 prototype', () => {
 
   it('keeps a garden already started here over the prototype one', async () => {
     const { env, storage } = browser(new IDBFactory());
-    await (await opened(env)).save(WORLD);
+    await (await opened(env)).save(WORLD, NOW);
     storage.setItem(PROTOTYPE_KEY, prototypeSave);
 
-    expect(await restored(env)).toEqual(WORLD);
+    expect(await restored(env)).toEqual({ world: WORLD, lastSeenMs: NOW });
     expect(storage.getItem(IMPORTED_KEY)).toBeNull();
   });
 
@@ -221,7 +277,7 @@ describe('restoreWorld from the v2.2 prototype', () => {
       clear: async () => {},
     };
 
-    await expect(restoreWorld(failing, env, registry)).rejects.toThrow();
+    await expect(restoreWorld(failing, env, registry, NOW)).rejects.toThrow();
     expect(storage.getItem(IMPORTED_KEY)).toBeNull();
   });
 
@@ -236,9 +292,9 @@ describe('restoreWorld from the v2.2 prototype', () => {
     };
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    const world = await restored(env);
+    const saved = await restored(env);
     quiet.mockRestore();
-    expect(world).toBeDefined();
-    expect(await (await opened(env)).load()).toEqual(world);
+    expect(saved).toBeDefined();
+    expect(await (await opened(env)).load()).toEqual(saved);
   });
 });

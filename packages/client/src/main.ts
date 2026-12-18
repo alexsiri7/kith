@@ -7,6 +7,7 @@ import {
   type World,
 } from '@kith/engine';
 import { camera, centredOn, followSelected, type Camera } from './camera.js';
+import { catchUpOnOpen } from './catch-up.js';
 import { Controls, type Moment } from './controls.js';
 import { greeting } from './dialogs.js';
 import { Page, type PageHost } from './dom.js';
@@ -54,7 +55,7 @@ let pointer: number | null = null;
 function persist(): void {
   if (store === null || world === null) return;
   store
-    .save(world)
+    .save(world, Date.now())
     .catch((e: unknown) => console.error('Kith could not save the garden', e));
 }
 
@@ -80,7 +81,7 @@ const host: PageHost = {
     const away = realToSimMs(world.clock, hours * HOUR_MS);
     const result = catchUp(world, registry, since + away);
     world = result.world;
-    notices.caughtUp(world, registry, result.events, since);
+    notices.caughtUp(world, registry, result.events, since, true);
   },
   setSpeed(times) {
     speed = times;
@@ -199,7 +200,10 @@ talk.addEventListener('submit', (e) => {
   msg.value = '';
 });
 
-/** Opens the browser's saved garden, or the intro when there is none to restore. */
+/**
+ * Opens the browser's saved garden, catching up on the time since it was
+ * saved, or the intro when there is none to restore.
+ */
 async function restore(): Promise<void> {
   const env: StorageEnv = {
     indexedDB: globalThis.indexedDB,
@@ -207,15 +211,30 @@ async function restore(): Promise<void> {
   };
   store = await openWorldStore(env, registry);
   if (store === null) console.warn('Kith cannot save here: storage is blocked');
+  const now = Date.now();
   const saved =
     store === null
       ? undefined
-      : await restoreWorld(store, env, registry).catch((e: unknown) => {
+      : await restoreWorld(store, env, registry, now).catch((e: unknown) => {
           console.error('Kith could not restore the garden', e);
           return undefined;
         });
-  if (saved === undefined) page.showIntro();
-  else enter(saved);
+  if (saved === undefined) {
+    page.showIntro();
+    return;
+  }
+  enter(saved.world);
+  const caught = catchUpOnOpen(saved.world, registry, saved.lastSeenMs, now);
+  if (caught !== null) {
+    world = caught.world;
+    notices.caughtUp(
+      world,
+      registry,
+      caught.events,
+      caught.since,
+      caught.homecoming,
+    );
+  }
 }
 
 window.addEventListener('resize', resize);
@@ -223,7 +242,10 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') persist();
 });
 window.addEventListener('pagehide', persist);
-setInterval(persist, SAVE_MS);
+/** Not while hidden: the world stops advancing then, so there is nothing new to save. */
+setInterval(() => {
+  if (document.visibilityState === 'visible') persist();
+}, SAVE_MS);
 resize();
 void restore();
 requestAnimationFrame(frame);
