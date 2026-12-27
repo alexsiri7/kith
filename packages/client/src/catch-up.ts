@@ -19,7 +19,7 @@ const HOMECOMING_MS = 20 * 60_000;
  * Caps how much real time a single open simulates, so a save left for
  * months doesn't block the page for minutes stepping through all of it.
  * 7 days is the engine's own validated "quick" budget (see
- * packages/content/src/catch-up.budget.test.ts).
+ * tests/catch-up.budget.test.ts).
  */
 const MAX_AWAY_REAL_MS = 7 * 24 * 60 * 60_000;
 

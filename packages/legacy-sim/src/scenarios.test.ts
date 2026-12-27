@@ -8,8 +8,9 @@ const NOW = Date.UTC(2026, 9, 14, 9);
 
 describe('the balance scenarios on legacy-sim', () => {
   for (const { name, scenario, limits: l } of BALANCE) {
-    // A synchronous test still fails once it runs past its timeout.
-    it(name, { timeout: l.maxMs ?? 60_000 }, () => {
+    // A time budget is a multiple of legacy-sim's own time.
+    if (l.maxTimesLegacy !== undefined) continue;
+    it(name, { timeout: 60_000 }, () => {
       const s = runScenario(legacySim, scenario);
       expect(breaches(s, l), JSON.stringify(s)).toEqual([]);
     });

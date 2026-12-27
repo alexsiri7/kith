@@ -1,3 +1,12 @@
+import { expect, it } from 'vitest';
+import {
+  ENTITY_TYPES,
+  NEEDS,
+  TREE_X,
+} from '../packages/content/src/entity-types.js';
+import { MEANINGS } from '../packages/content/src/meanings.js';
+import { KITH_MIND } from '../packages/content/src/tunables.js';
+import { VERBS } from '../packages/content/src/verbs.js';
 import {
   catchUp,
   createEntity,
@@ -7,12 +16,9 @@ import {
   GAME_DAY_MS,
   serialiseWorld,
   type EntityType,
-} from '@kith/engine';
-import { beforeAll, expect, it } from 'vitest';
-import { ENTITY_TYPES, NEEDS, TREE_X } from './entity-types.js';
-import { MEANINGS } from './meanings.js';
-import { KITH_MIND } from './tunables.js';
-import { VERBS } from './verbs.js';
+} from '../packages/engine/src/index.js';
+import { BALANCE } from '../packages/legacy-sim/src/scenarios/balance.js';
+import { timesLegacy } from './times-legacy.js';
 
 // Dead Kith cost nothing, so the budget is measured on Kith that never go
 // hungry. Nor does the garden have a food machine: Kith that are never hungry
@@ -55,25 +61,24 @@ function garden() {
   };
 }
 
-// The server catches up in a process that has been running, so the engine's
-// code is warmed first, as the legacy budget's earlier scenarios warm its.
-beforeAll(() => {
-  catchUp(garden(), registry, 2 * GAME_DAY_MS);
-});
+const timed = BALANCE.find((b) => b.limits.maxTimesLegacy !== undefined)!;
 
-// The prototype's budget: a week away, 42 garden days, within 2 s. Each retry
-// reruns it whole, so it passes on its best of three runs and a moment's load
-// on the host cannot fail it, while a catch-up that is slow every time does.
+// The budget of the timed balance scenario, also a week away with 4 Kith. The
+// timeout only stops a hang: the budget is the ratio.
 it(
   'catching up 7 days (42 game days) with 4 Kith is quick',
-  { timeout: 2000, retry: 2 },
+  { timeout: 120_000 },
   () => {
-    const { world } = catchUp(garden(), registry, 42 * GAME_DAY_MS);
+    let world = garden();
+    const times = timesLegacy(timed.scenario, () => {
+      world = catchUp(garden(), registry, 42 * GAME_DAY_MS).world;
+    });
     const alive = Object.values(world.entities).filter(
       (e) => e.type === 'kith' && (e.state as { alive: boolean }).alive,
     );
     expect(alive).toHaveLength(6);
     const saved = serialiseWorld(world);
     expect(serialiseWorld(deserialiseWorld(saved, registry))).toBe(saved);
+    expect(times).toBeLessThan(timed.limits.maxTimesLegacy!);
   },
 );
