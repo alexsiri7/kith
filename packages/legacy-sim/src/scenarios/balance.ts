@@ -16,8 +16,11 @@ export interface Limits {
   /** Share of the player's time spent playing or following its wishes. */
   minPlayingOrWishing?: number;
   minMeals?: number;
-  /** Wall-clock budget for running the scenario, in milliseconds. */
-  maxMs?: number;
+  /**
+   * Time budget for running the scenario, as a multiple of legacy-sim's time
+   * for it on the same host.
+   */
+  maxTimesLegacy?: number;
 }
 
 const HAND_NEAR = { x: 400, y: 300 };
@@ -70,11 +73,12 @@ export const BALANCE: readonly {
   {
     name: 'catching up 7 days with 4 Kith is quick',
     scenario: { seeds: [600], kith: 4, days: 7, coins: 100 },
-    limits: { maxMs: 2000 },
+    // A healthy engine takes 4 to 6 times as long; the rest is room for noise.
+    limits: { maxTimesLegacy: 8 },
   },
 ];
 
-type Measured = Omit<Limits, 'maxMs'>;
+type Measured = Omit<Limits, 'maxTimesLegacy'>;
 
 /** What each limit measures, and whether a value is within it. */
 const CHECKS: Record<
@@ -93,7 +97,10 @@ const CHECKS: Record<
   minMeals: [(s) => s.meals, (v, l) => v >= l],
 };
 
-/** Each limit `stats` is outside of, with its value. `maxMs` is the test's timeout. */
+/**
+ * Each limit `stats` is outside of, with its value. `maxTimesLegacy` is not in
+ * the stats: the test that times the scenario checks it.
+ */
 export function breaches(stats: Stats, limits: Limits): string[] {
   return (Object.keys(CHECKS) as (keyof Measured)[]).flatMap((name) => {
     const limit = limits[name];

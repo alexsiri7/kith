@@ -21,7 +21,7 @@ None of these changes a rule of the garden; the parity test pins everything else
 
 ## Balance scenarios
 
-`src/scenarios/balance.ts` holds the thresholds the garden must meet, on this port and on the engine alike: the prototype's printed checks (`prototype/tests/test2.js`, `test5.js`, `test8.js`) as assertions. `runScenario` in `src/scenarios/harness.ts` runs a scenario on seeds 600–619 through a `ScenarioSim`, the adapter a simulation implements; `src/scenarios/legacy.ts` is this port's, and `tests/engine-sim.ts` (at the repository root) the engine's, run by `tests/engine-scenarios.test.ts` and, for the timed scenario, `tests/engine-scenarios.budget.test.ts`. The port's adapter counts every logged event, where the prototype's scripts read the log, which keeps only its last 800 entries and so undercounts a big family's days.
+`src/scenarios/balance.ts` holds the thresholds the garden must meet, on this port and on the engine alike: the prototype's printed checks (`prototype/tests/test2.js`, `test5.js`, `test8.js`) as assertions. `runScenario` in `src/scenarios/harness.ts` runs a scenario on seeds 600–619 through a `ScenarioSim`, the adapter a simulation implements; `src/scenarios/legacy.ts` is this port's, and `tests/engine-sim.ts` (at the repository root) the engine's, run by `tests/engine-scenarios.test.ts` and, for the timed scenario, `tests/engine-scenarios.budget.test.ts`. The timed scenario's budget is a multiple of this port's time for it on the same host, so that a slow host does not fail it; it is checked only on the engine. The port's adapter counts every logged event, where the prototype's scripts read the log, which keeps only its last 800 entries and so undercounts a big family's days.
 
 On this port, per world:
 
